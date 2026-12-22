@@ -18,6 +18,7 @@ import {
   parts,
 } from "../services/scheduler";
 import { Task } from "../components/Tasks";
+import { backlogFor } from "../services/study";
 import { weekdays } from "./Home";
 export function Plan() {
   const { d, rev } = useApp(),
@@ -117,7 +118,7 @@ export function Plan() {
       </div>
     );
   }
-  const backlog = active(d, "任务").filter((i) => !i.done && i.date < now);
+  const backlog = backlogFor(d, now);
   return (
     <div className="stack">
       <div className="row wrap between">
@@ -279,7 +280,17 @@ export function Plan() {
         {query ? (
           active(d, "任务")
             .filter((i) =>
-              (i.title + i.description + i.category).includes(query),
+              [
+                i.title,
+                i.description,
+                i.goal,
+                i.category,
+                i.tags,
+                find(d, i.node)?.title,
+              ]
+                .join(" ")
+                .toLowerCase()
+                .includes(query.trim().toLowerCase()),
             )
             .map((i) => row(i, i.date))
         ) : (
@@ -316,7 +327,7 @@ export function Plan() {
             })}
           </div>
         )}
-        <small>学习时段 · {d.settings.slot}</small>
+        {d.settings.slot && <small>学习时段 · {d.settings.slot}</small>}
         {backlog.length > 0 && (
           <small>
             有 {backlog.length} 项过期任务，可通过重新规划预览顺延。

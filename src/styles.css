@@ -517,6 +517,70 @@ footer {
 .meta {
   margin-top: 7px;
 }
+.task .guide-toggle {
+  gap: 2px;
+  padding: 0;
+  min-height: 23px;
+  font-size: 12px;
+  color: var(--green);
+}
+.guide-toggle svg.lucide {
+  width: 15px;
+}
+.guide-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.suggested {
+  color: var(--green);
+  font-weight: 600;
+}
+.study-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  background: var(--card);
+  padding: 18px 22px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+.task .study-guide {
+  background: color-mix(in srgb, var(--mint) 38%, var(--card));
+  margin: 14px 0 0 32px;
+  padding: 14px 16px;
+}
+.game .study-guide {
+  border-radius: 5px;
+}
+.study-guide .row b,
+.study-guide summary {
+  color: var(--green);
+}
+.study-guide .guide-link {
+  color: var(--green);
+  justify-self: start;
+  text-align: left;
+  min-height: 24px;
+  padding: 0;
+}
+.study-guide p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+.study-guide .guide-deps {
+  gap: 6px;
+}
+.study-guide .line span {
+  min-width: 0;
+}
+.line b.late {
+  color: #bd5036;
+}
+.dark .line b.late {
+  color: #ffa88c;
+}
 .check,
 .circle {
   border-radius: 50%;
@@ -838,7 +902,7 @@ article ul {
   .card {
     padding: 17px;
   }
-  .task {
+  .task-main {
     gap: 7px;
   }
   .logo {
@@ -993,8 +1057,22 @@ article ul {
   .task .plain.defer {
     display: flex;
   }
-  .task {
+  .task-main {
     gap: 8px;
+  }
+  .task .study-guide {
+    margin-left: 0;
+    padding: 12px;
+  }
+  .study-guide {
+    padding: 14px;
+  }
+  .task .guide-toggle {
+    min-height: 30px;
+  }
+  .task-main .meta {
+    column-gap: 9px;
+    row-gap: 2px;
   }
   .task .plain {
     padding: 0;

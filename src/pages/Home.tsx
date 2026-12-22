@@ -14,7 +14,7 @@ import {
   CircleCheckBig,
   CalendarClock,
 } from "lucide-react";
-import { format, parseISO, differenceInCalendarDays } from "date-fns";
+import { format, parseISO } from "date-fns";
 import {
   BarChart,
   Bar,
@@ -31,6 +31,7 @@ import { Task } from "../components/Tasks";
 import { Landscape } from "../components/Landscape";
 import { onDay, shift, minutes, capacity } from "../services/scheduler";
 import { createWorkspace } from "../data/empty";
+import { backlogFor, dueLabel, nextStudyTask } from "../services/study";
 
 export const weekdays = "日一二三四五六";
 export function Home() {
@@ -51,20 +52,25 @@ export function Home() {
         .reduce((n, r) => n + r.minutes, 0),
     };
   });
-  const overdue = active(d, "任务").filter(
-    (i) => !i.done && i.date < date && !find(d, i.route)?.paused,
+  const overdue = backlogFor(d, date);
+  const suggested = nextStudyTask(d, tasks);
+  const visible = tasks.filter(
+    (i) => filter === "全部" || i.done === (filter === "已完成"),
   );
+  const available = capacity(d, date);
   const learned = stats[6].分钟;
   const current = active(d, "节点").filter((i) => state(d, i) === "学习中");
-  const next = tasks
-    .filter((i) => !i.done)
-    .map((i) => find(d, i.node))
-    .filter((i) => !!i);
+  const next = [...new Set(tasks.filter((i) => !i.done).map((i) => i.node))]
+    .map((id) => find(d, id))
+    .filter((i) => !!i)
+    .filter((i) => !i.deleted && state(d, i) !== "已掌握");
   const deadlines = d.items
     .filter((i) => !i.deleted && i.due && !i.done && i.status !== "已掌握")
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 3);
-  const m = active(d, "里程碑").find((i) => !i.done);
+  const m = active(d, "里程碑")
+    .filter((i) => !i.done && !find(d, i.project)?.deleted)
+    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"))[0];
   return (
     <div className="stack">
       <div className="row between">
@@ -103,10 +109,15 @@ export function Home() {
           <div className="row">
             <button
               className="primary"
-              onClick={() => start(tasks.find((i) => !i.done))}
+              title={d.timer ? "返回当前计时" : suggested?.title || "自由专注"}
+              onClick={() => start(suggested)}
             >
               <Play fill="currentColor" />
-              {d.timer ? "返回专注" : "开始专注"}
+              {d.timer
+                ? "返回专注"
+                : !suggested && tasks.length > done
+                  ? "自由专注"
+                  : "开始专注"}
             </button>
             <button
               className="plain"
@@ -183,17 +194,27 @@ export function Home() {
                   </button>
                 ))}
               </div>
-              <small className={total > capacity(d, date) ? "danger" : ""}>
-                可用 {capacity(d, date)} 分钟
+              <small className={total > available ? "danger" : ""}>
+                {total > available
+                  ? "超出预算 " + (total - available) + " 分钟"
+                  : "今日预算 " + available + " 分钟"}
               </small>
             </div>
-            {tasks
-              .filter(
-                (i) => filter === "全部" || i.done === (filter === "已完成"),
-              )
-              .map((i) => (
-                <Task i={i} key={i.id} date={date} />
-              ))}
+            {visible.map((i) => (
+              <Task
+                i={i}
+                key={i.id}
+                date={date}
+                suggested={!d.timer && suggested?.id === i.id}
+              />
+            ))}
+            {tasks.length > 0 && !visible.length && (
+              <p>
+                {filter === "待完成"
+                  ? "今日任务已全部完成。"
+                  : "今天还没有完成的任务。"}
+              </p>
+            )}
             {overdue.length > 0 && (
               <button className="line" onClick={() => go(2)}>
                 {overdue.length} 项待顺延 · 前往重新规划 <ChevronRight />
@@ -218,7 +239,10 @@ export function Home() {
               <button className="line" onClick={() => set({ edit: m })}>
                 <span>
                   {find(d, m.project)?.title}
-                  <small>{m.title}</small>
+                  <small>
+                    {m.title}
+                    {m.due && " · " + dueLabel(m.due, date)}
+                  </small>
                 </span>
                 <ChevronRight />
               </button>
@@ -312,7 +336,9 @@ export function Home() {
                     {i.due} {i.description}
                   </small>
                 </span>
-                <b>{differenceInCalendarDays(parseISO(i.due), dt)} 天</b>
+                <b className={i.due < date ? "late" : ""}>
+                  {dueLabel(i.due, date)}
+                </b>
               </button>
             ))}
             {!deadlines.length && <p>暂无截止日期</p>}

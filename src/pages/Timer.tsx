@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Play, Pause, Square, Plus } from "lucide-react";
 import { active, find, item, metadata, today, type Data } from "../models";
 import { useApp, change, put, start, toast, set, add, get } from "../stores";
+import { StudyGuide } from "../components/StudyGuide";
 export function elapsed(t: NonNullable<Data["timer"]>) {
   return t.elapsed + (t.since ? Math.max(0, Date.now() - t.since) : 0);
 }
@@ -38,6 +39,7 @@ export function useAlarm() {
 export function TimerPage() {
   const d = useApp((s) => s.d),
     t = d.timer;
+  const task = t && !t.break && t.task ? find(d, t.task) : undefined;
   const [mode, m] = useState("25 + 5"),
     [limit, l] = useState(25),
     [rest, r] = useState(5),
@@ -189,6 +191,7 @@ export function TimerPage() {
         {t && !t.break && (
           <input
             placeholder="结束前写下简短学习总结"
+            maxLength={240}
             value={summary}
             onChange={(e) => s(e.target.value)}
           />
@@ -231,6 +234,7 @@ export function TimerPage() {
           按分钟四舍五入，少于 30 秒不计入。系统挂起页面时提醒可能延迟。
         </small>
       </section>
+      {task && !task.deleted && <StudyGuide task={task} />}
       <section className="card">
         <div className="row between">
           <h2>学习记录</h2>
