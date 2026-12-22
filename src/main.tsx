@@ -1,0 +1,211 @@
+import { createRoot } from "react-dom/client";
+import { useState, useEffect } from "react";
+import {
+  LayoutDashboard,
+  Network,
+  CalendarDays,
+  FolderKanban,
+  Timer,
+  NotebookPen,
+  Bookmark,
+  Bot,
+  Sparkles,
+  Settings as Gear,
+  Moon,
+  Sun,
+  Gamepad2,
+  PanelLeft,
+  CloudOff,
+  MoreHorizontal,
+  X,
+  Leaf,
+  ChevronRight,
+} from "lucide-react";
+import { load, useApp, go, change } from "./stores";
+import { Home } from "./pages/Home";
+import { Tree } from "./pages/Tree";
+import { Plan } from "./pages/Plan";
+import { Library } from "./pages/Library";
+import { Settings } from "./pages/Settings";
+import { TimerPage, useAlarm } from "./pages/Timer";
+import { Companion } from "./components/Pet";
+import { Editor } from "./components/Editor";
+import "./styles.css";
+import { Assistant } from "./pages/Assistant";
+const names = [
+  "总览",
+  "技能树",
+  "学习计划",
+  "项目",
+  "专注学习",
+  "学习笔记",
+  "资料收藏",
+  "学习伙伴",
+  "AI 规划助手",
+  "设置",
+];
+const icons = [
+  LayoutDashboard,
+  Network,
+  CalendarDays,
+  FolderKanban,
+  Timer,
+  NotebookPen,
+  Bookmark,
+  Bot,
+  Sparkles,
+  Gear,
+];
+const pages = [
+  Home,
+  Tree,
+  Plan,
+  Library,
+  TimerPage,
+  Library,
+  Library,
+  Companion,
+  Assistant,
+  Settings,
+];
+function App() {
+  const { d, page, edit, notice, ready, fatal } = useApp(),
+    s = d.settings;
+  const [hide, t] = useState(false),
+    [more, open] = useState(false);
+  useAlarm();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+  if (fatal || !ready) return <p>{fatal || "正在加载…"}</p>;
+  const Page = pages[page];
+  function nav(i: number) {
+    const Icon = icons[i];
+    return (
+      <button
+        key={i}
+        className={page === i ? "active" : ""}
+        onClick={() => {
+          go(i);
+          open(false);
+        }}
+      >
+        <Icon />
+        {names[i]}
+        {i === 4 && d.timer && <i />}
+      </button>
+    );
+  }
+  return (
+    <div
+      className={
+        "app " +
+        (s.game ? "game " : "") +
+        (s.dark ? "dark " : "") +
+        (hide ? "hide " : "") +
+        (s.motion ? "" : "still ")
+      }
+    >
+      <aside className={"side " + (more ? "open" : "")}>
+        <div className="logo">
+          <img width={35} src="./tree.svg" />
+          SkillTree
+          <button className="mobile plain" onClick={() => open(false)}>
+            <X />
+          </button>
+        </div>
+        <nav>{names.map((_, i) => (i === 7 && !s.pet ? null : nav(i)))}</nav>
+        <div className="user">
+          <span>{s.name[0] || "学"}</span>
+          <div className="grow">
+            <b>{s.name}</b>
+            <small>
+              <CloudOff />
+              本地存储
+            </small>
+          </div>
+          <button
+            className="plain"
+            onClick={() => {
+              go(9);
+              open(false);
+            }}
+          >
+            <Gear />
+          </button>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <div className="row">
+            <button
+              className="plain desktop"
+              title="收起侧栏"
+              onClick={() => t(!hide)}
+            >
+              <PanelLeft />
+            </button>
+            <img className="mobile" width={27} src="./tree.svg" />
+            <span className="desktop muted">我的空间</span>
+            <ChevronRight className="desktop" />
+            {names[page]}
+          </div>
+          <div className="row">
+            {d.timer && (
+              <button className="soft" onClick={() => go(4)}>
+                <Timer />
+                {d.timer.since
+                  ? "计时中"
+                  : d.timer.limit && d.timer.elapsed >= d.timer.limit
+                    ? "时间到"
+                    : "已暂停"}
+              </button>
+            )}
+            <button
+              className="mode"
+              onClick={() =>
+                change((d) => {
+                  d.settings.game = !s.game;
+                })
+              }
+            >
+              {s.game ? <Gamepad2 /> : <Leaf />}
+              {s.game ? "冒险" : "专注"}模式
+            </button>
+            <button
+              className="plain"
+              title="切换深浅色"
+              onClick={() =>
+                change((d) => {
+                  d.settings.dark = !s.dark;
+                })
+              }
+            >
+              {s.dark ? <Sun /> : <Moon />}
+            </button>
+          </div>
+        </header>
+        <div className="content">
+          <Page key={page} />
+        </div>
+      </main>
+      <footer>
+        {[0, 1, 2, 4].map(nav)}
+        <button onClick={() => open(!more)}>
+          <MoreHorizontal />
+          更多
+        </button>
+      </footer>
+      {edit && <Editor key={edit.id} initial={edit} />}
+      {notice && (
+        <div role="status" className="toast">
+          {notice}
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
+load();

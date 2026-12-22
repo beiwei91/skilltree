@@ -1,0 +1,342 @@
+import { useState } from "react";
+import {
+  format,
+  parseISO,
+  startOfWeek,
+  startOfMonth,
+  addMonths,
+} from "date-fns";
+import { ChevronLeft, ChevronRight, Plus, CalendarSync } from "lucide-react";
+import { active, find, today, type Item } from "../models";
+import { useApp, change, add, set, save, toast } from "../stores";
+import {
+  shift,
+  onDay,
+  capacity,
+  schedule,
+  minutes,
+  parts,
+} from "../services/scheduler";
+import { Task } from "../components/Tasks";
+import { weekdays } from "./Home";
+export function Plan() {
+  const { d, rev } = useApp(),
+    now = today(d.settings.zone);
+  const [date, pick] = useState(now),
+    [mode, m] = useState(0),
+    [query, q] = useState(""),
+    [selection, a] = useState<string[]>([]),
+    [dest, to] = useState(date);
+  const [preview, show] = useState<
+    ReturnType<typeof schedule> & { rev: number }
+  >();
+  const dt = parseISO(date),
+    start =
+      mode === 0
+        ? date
+        : format(
+            startOfWeek(mode === 1 ? dt : startOfMonth(dt), {
+              weekStartsOn: 1,
+            }),
+            "yyyy-MM-dd",
+          );
+  function move(n: number) {
+    pick(
+      mode === 2
+        ? format(addMonths(dt, n), "yyyy-MM-dd")
+        : shift(date, mode === 0 ? n : n * 7),
+    );
+  }
+  function drop(id: string, date: string, target?: string) {
+    if (id === target) return;
+    change((d) => {
+      const t = find(d, id);
+      if (!t || t.fixed || t.done || t.kind !== "任务")
+        throw Error("仅可移动未锁定的待办");
+      if (
+        t.date !== date &&
+        onDay(d, date).reduce(
+          (n, i) => n + (i.id === id ? 0 : minutes(i, date)),
+          0,
+        ) +
+          t.minutes >
+          capacity(d, date)
+      )
+        throw Error("目标日期剩余容量不足");
+      if (t.date !== date) {
+        t.date = date;
+        t.parts = [];
+      }
+      if (target) {
+        d.items.splice(d.items.indexOf(t), 1);
+        d.items.splice(
+          d.items.findIndex((i) => i.id === target),
+          0,
+          t,
+        );
+      }
+    }, "拖动前");
+  }
+  function row(i: Item, day: string) {
+    return (
+      <div
+        key={i.id}
+        draggable={!i.fixed && !i.done}
+        onDragStart={(e) => e.dataTransfer.setData("text/plain", i.id)}
+        onDrop={(e) => {
+          e.stopPropagation();
+          drop(e.dataTransfer.getData("text/plain"), day, i.id);
+        }}
+        onDragOver={(e) => e.preventDefault()}
+      >
+        {mode && !query ? (
+          <button className="mini" onClick={() => set({ edit: i })}>
+            {i.done ? "✓ " : ""}
+            {i.title} · {minutes(i, day)}′
+          </button>
+        ) : (
+          <div className="row">
+            <input
+              title="选择任务"
+              type="checkbox"
+              checked={selection.includes(i.id)}
+              onChange={(e) =>
+                a(
+                  e.target.checked
+                    ? [...selection, i.id]
+                    : selection.filter((id) => id !== i.id),
+                )
+              }
+            />
+            <div className="grow">
+              {query && <small>{day}</small>}
+              <Task i={i} date={day} />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+  const backlog = active(d, "任务").filter((i) => !i.done && i.date < now);
+  return (
+    <div className="stack">
+      <div className="row wrap between">
+        <h1>学习计划</h1>
+        <div className="row wrap">
+          <button onClick={() => show({ ...schedule(d), rev })}>
+            <CalendarSync />
+            重新规划
+          </button>
+          <button className="primary" onClick={() => add("任务", { date })}>
+            <Plus />
+            添加任务
+          </button>
+        </div>
+      </div>
+      {preview && (
+        <section className="card stack">
+          <h2>调整预览</h2>
+          <small>
+            按已完成任务的实际耗时估计，系数 {preview.speed.toFixed(2)}
+            。可修改截止日、允许拆分或调整容量。
+          </small>
+          {preview.warnings.map((w, i) => (
+            <div key={i} className="danger">
+              {w}
+            </div>
+          ))}
+          <div className="choices">
+            {preview.updates.map((i) => {
+              const old = find(d, i.id)!;
+              return (
+                <p key={i.id}>
+                  {old.date < i.date
+                    ? "延后 · "
+                    : old.date !== i.date
+                      ? "移动 · "
+                      : ""}
+                  {i.title} ·{" "}
+                  {parts(old)
+                    .map((p) => p.date + " " + p.minutes + "分")
+                    .join("、")}{" "}
+                  →{" "}
+                  {i.parts
+                    .map((p) => p.date + " " + p.minutes + "分")
+                    .join("、")}
+                </p>
+              );
+            })}
+          </div>
+          <div className="row">
+            <button onClick={() => show(undefined)}>取消</button>
+            <button
+              disabled={preview.blocked || rev !== preview.rev}
+              className="primary"
+              onClick={() =>
+                change(
+                  (d) =>
+                    preview.updates.forEach((i) =>
+                      Object.assign(find(d, i.id)!, i),
+                    ),
+                  "调整前",
+                ).then((ok) => {
+                  if (ok) {
+                    show(undefined);
+                    toast("已调整，可在设置中撤销");
+                  }
+                })
+              }
+            >
+              确认调整
+            </button>
+          </div>
+        </section>
+      )}
+      <section className="card stack">
+        <div className="row wrap toolbar">
+          {["日", "周", "月"].map((v, i) => (
+            <button
+              key={v}
+              className={i === mode ? "soft" : ""}
+              onClick={() => m(i)}
+            >
+              {v}
+            </button>
+          ))}
+          <button onClick={() => move(-1)}>
+            <ChevronLeft />
+          </button>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => e.target.value && pick(e.target.value)}
+          />
+          <button onClick={() => move(1)}>
+            <ChevronRight />
+          </button>
+          <button onClick={() => pick(now)}>今天</button>
+          <input
+            placeholder="搜索全部任务"
+            value={query}
+            onChange={(e) => q(e.target.value)}
+          />
+        </div>
+        <div className="row wrap toolbar">
+          <small>当日容量（分钟）</small>
+          <input
+            key={date + capacity(d, date)}
+            type="number"
+            defaultValue={capacity(d, date)}
+            onBlur={(e) => {
+              const n = +e.target.value;
+              change((d) => {
+                d.settings.overrides[date] = n;
+              });
+            }}
+          />
+          <button
+            onClick={() =>
+              change((d) => {
+                d.settings.overrides[date] = 0;
+              })
+            }
+          >
+            设为休息日
+          </button>
+          <button
+            onClick={() =>
+              change((d) => {
+                delete d.settings.overrides[date];
+              })
+            }
+          >
+            恢复默认
+          </button>
+        </div>
+        {selection.length > 0 && (
+          <div className="row toolbar wrap">
+            <input
+              type="date"
+              value={dest}
+              onChange={(e) => to(e.target.value)}
+            />
+            <button
+              disabled={!dest}
+              onClick={() =>
+                change((d) => {
+                  for (const i of d.items)
+                    if (selection.includes(i.id) && !i.fixed && !i.done) {
+                      i.date = dest;
+                      i.parts = [];
+                    }
+                }, "批量前").then(() => a([]))
+              }
+            >
+              批量移至此日（跳过固定或已完成）
+            </button>
+          </div>
+        )}
+        {query ? (
+          active(d, "任务")
+            .filter((i) =>
+              (i.title + i.description + i.category).includes(query),
+            )
+            .map((i) => row(i, i.date))
+        ) : (
+          <div className={mode ? "calendar" : ""}>
+            {Array.from({ length: [1, 7, 42][mode] }, (_, k) => {
+              const day = shift(start, k),
+                tasks = onDay(d, day),
+                n = tasks.reduce((a, i) => a + minutes(i, day), 0),
+                cap = capacity(d, day);
+              return (
+                <div
+                  key={day}
+                  className={mode ? "day" : ""}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) =>
+                    drop(e.dataTransfer.getData("text/plain"), day)
+                  }
+                >
+                  <button
+                    className={day === now ? "soft" : "plain"}
+                    onClick={() => {
+                      pick(day);
+                      m(0);
+                    }}
+                  >
+                    {day.slice(5)} 周{weekdays[parseISO(day).getDay()]}
+                  </button>
+                  <small className={n > cap ? "danger" : ""}>
+                    {n}/{cap} 分钟 {!cap && "休息"}
+                  </small>
+                  {tasks.map((i) => row(i, day))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <small>学习时段 · {d.settings.slot}</small>
+        {backlog.length > 0 && (
+          <small>
+            有 {backlog.length} 项过期任务，可通过重新规划预览顺延。
+          </small>
+        )}
+      </section>
+      <section className="card">
+        <h2>学习路线</h2>
+        {active(d, "路线").map((i) => (
+          <div key={i.id} className="row">
+            <button className="line" onClick={() => set({ edit: i })}>
+              {i.title}
+            </button>
+            <button onClick={() => save({ ...i, paused: !i.paused })}>
+              {i.paused ? "恢复" : "暂停"}
+            </button>
+          </div>
+        ))}
+        <p className="whitespace-pre-line">{d.settings.phases}</p>
+      </section>
+    </div>
+  );
+}

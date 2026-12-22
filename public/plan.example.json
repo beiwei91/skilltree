@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "kind": "路线",
+      "id": "intro",
+      "title": "新学习路线"
+    },
+    {
+      "kind": "节点",
+      "route": "intro",
+      "id": "intro-1",
+      "title": "建立练习仓库",
+      "minutes": 30
+    }
+  ]
+}
