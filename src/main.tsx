@@ -30,7 +30,9 @@ import { Settings } from "./pages/Settings";
 import { TimerPage, useAlarm } from "./pages/Timer";
 import { Companion } from "./components/Pet";
 import { Editor } from "./components/Editor";
+import { desktop } from "./repositories";
 import "./styles.css";
+import "./workspace.css";
 import { Assistant } from "./pages/Assistant";
 const names = [
   "总览",
@@ -111,19 +113,32 @@ function App() {
       <aside className={"side " + (more ? "open" : "")}>
         <div className="logo">
           <img width={35} src="./tree.svg" />
-          SkillTree
+          SkillTree <sup>2.0</sup>
           <button className="mobile plain" onClick={() => open(false)}>
             <X />
           </button>
         </div>
-        <nav>{names.map((_, i) => (i === 7 && !s.pet ? null : nav(i)))}</nav>
+        <nav>
+          {[[0, 1, 2, 3, 4], [5, 6, 7, 8], [9]].map((group, k) => (
+            <div className="nav-group" key={k}>
+              <small>
+                {
+                  (s.game
+                    ? ["冒险旅程", "探索手册", "系统"]
+                    : ["学习空间", "知识库", "偏好"])[k]
+                }
+              </small>
+              {group.map((i) => (i === 7 && !s.pet ? null : nav(i)))}
+            </div>
+          ))}
+        </nav>
         <div className="user">
           <span>{s.name[0] || "学"}</span>
           <div className="grow">
             <b>{s.name}</b>
             <small>
               <CloudOff />
-              本地存储
+              {desktop ? "桌面版 · SQLite" : "本地存储"}
             </small>
           </div>
           <button
@@ -148,7 +163,9 @@ function App() {
               <PanelLeft />
             </button>
             <img className="mobile" width={27} src="./tree.svg" />
-            <span className="desktop muted">我的空间</span>
+            <span className="desktop muted">
+              {s.game ? "冒险营地" : "我的空间"}
+            </span>
             <ChevronRight className="desktop" />
             {names[page]}
           </div>

@@ -17,11 +17,15 @@ const hidden = [
   "copy/package-lock.json",
   "copy/tsconfig.json",
   "dist/index.html",
+  "desktop-dist/index.html",
+  "src-tauri/target/release/skilltree.exe",
+  "release/SkillTree.exe",
 ];
 const visible = [
   "package.json",
   "package-lock.json",
   "tsconfig.json",
+  "src-tauri/tauri.conf.json",
   "public/plan.schema.json",
   "public/plan.example.json",
   "public/icon192.png",

@@ -1,6 +1,6 @@
 {
   "name": "skilltree",
-  "version": "1.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,11 +10,14 @@
     "lint": "eslint src tests",
     "test": "vitest run src",
     "e2e": "playwright test",
-    "schema": "tsx scripts/schema.ts"
+    "schema": "tsx scripts/schema.ts",
+    "build:desktop": "tsc && vite build --mode desktop",
+    "desktop": "tauri build --bundles nsis"
   },
   "dependencies": {
     "@dagrejs/dagre": "^1.1.8",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/api": "^2.13.0",
     "@xyflow/react": "^13.1.0",
     "date-fns": "^4.4.0",
     "dexie": "^4.4.7",
@@ -34,6 +37,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.66.1",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

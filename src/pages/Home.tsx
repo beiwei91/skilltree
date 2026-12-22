@@ -30,6 +30,7 @@ import { active, find, today, state } from "../models";
 import { SkillPicker } from "../components/SkillPicker";
 import { Task } from "../components/Tasks";
 import { Landscape } from "../components/Landscape";
+import { Expedition } from "../components/Expedition";
 import { onDay, shift, minutes, capacity } from "../services/scheduler";
 import { createWorkspace } from "../data/empty";
 import { backlogFor, dueLabel, nextStudyTask } from "../services/study";
@@ -82,10 +83,49 @@ export function Home() {
         </span>
       </div>
       <div className="hero">
-        <Landscape pet={s.pet} />
+        {s.game ? (
+          <Expedition />
+        ) : (
+          <>
+            <Landscape pet={s.pet} />
+            <div className="daily-ring">
+              <svg viewBox="0 0 132 132" aria-hidden="true">
+                <circle
+                  cx="66"
+                  cy="66"
+                  r="58"
+                  fill="none"
+                  stroke="currentColor"
+                  opacity=".12"
+                  strokeWidth="7"
+                />
+                <circle
+                  cx="66"
+                  cy="66"
+                  r="58"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  pathLength="100"
+                  strokeDasharray={
+                    tasks.length && done
+                      ? (done / tasks.length) * 100 + " 100"
+                      : "0 100"
+                  }
+                  transform="rotate(-90 66 66)"
+                />
+              </svg>
+              <strong>
+                {tasks.length ? Math.round((done / tasks.length) * 100) : 0}%
+              </strong>
+              <span>今日完成率</span>
+            </div>
+          </>
+        )}
         <div className="relative">
           <div className="row kicker">
-            <Target /> 今日目标
+            <Target /> {s.game ? "今日主线" : "今日目标"}
           </div>
           <h2>{s.pause ? "计划已暂停" : s.goal || "从一个小目标开始"}</h2>
           <div className="row metrics">
@@ -150,7 +190,7 @@ export function Home() {
           </button>
         </section>
       )}
-      {first && !d.items.length && (
+      {!d.items.length && (
         <section className="card setup row wrap">
           <div className="grow">
             <b>开始规划</b>

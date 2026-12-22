@@ -1,9 +1,10 @@
+import { DesktopUpdate } from "../components/DesktopUpdate";
 import { ModelSettings } from "../components/ai/ModelSettings";
 import { PlanFiles } from "../components/ai/PlanFiles";
 import { useState, useEffect } from "react";
 import { type Config, validate, today, type Data, find } from "../models";
 import { useApp, change, toast, get } from "../stores";
-import { repo, type Snapshot } from "../repositories";
+import { desktop, repo, type Snapshot } from "../repositories";
 import { json } from "../services/files";
 import { Transfer } from "../components/Transfer";
 import { weekdays } from "./Home";
@@ -71,6 +72,7 @@ export function Settings() {
   return (
     <div className="stack">
       <h1>设置</h1>
+      {desktop && <DesktopUpdate />}
       <section className="card stack">
         <h2>个人偏好</h2>
         <div className="duo">
@@ -190,8 +192,10 @@ export function Settings() {
       <section className="card stack" id="plan-files">
         <h2>数据与备份</h2>
         <p>
-          IndexedDB
-          仅保存在当前设备、浏览器和网址下。跨设备请导出再恢复，清理网站数据可能丢失记录。本地快照不能代替独立文件备份。
+          {desktop
+            ? "桌面版使用本机 SQLite，与网页版分开保存。可通过完整 JSON 备份在两端迁移。"
+            : "IndexedDB 仅保存在当前设备、浏览器和网址下。跨设备请导出再恢复，清理网站数据可能丢失记录。"}
+          本地快照不能代替独立文件备份。
         </p>
         {Date.now() - s.backup > 604800000 && <b>建议现在导出一份独立备份。</b>}
         <div className="row wrap">

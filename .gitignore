@@ -34,3 +34,11 @@ exports/
 *.png
 !public/icon192.png
 !public/icon512.png
+
+# Windows 桌面构建
+/.desktop-tools/
+/src-tauri/target/
+/src-tauri/gen/
+/desktop-dist/
+/release/
+!/src-tauri/tauri.conf.json

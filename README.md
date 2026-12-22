@@ -1,8 +1,20 @@
 # SkillTree · 技能树
 
-个人学习规划 Web 应用。React + TypeScript + Vite，使用 IndexedDB 保存在本机。运行、规划、记笔记和备份均不要求登录或 AI 密钥。
+个人学习规划工具。Windows 桌面版和 Web 版共用 React + TypeScript + Vite 界面。运行、规划、记笔记和备份均不要求登录或 AI 密钥。
 
-## Windows 快速使用
+## Windows 桌面版 2.0
+
+运行 x64 安装程序，安装后从开始菜单打开 SkillTree。无需启动本地服务器。电脑缺少 WebView2 时，安装程序需要联网获取运行时。[下载最新正式版](https://github.com/beiwei91/skilltree/releases/latest)。2.0.0 用户需手动覆盖安装一次。2.0.1 起可在设置中检查更新。更新包使用 Tauri 签名，尚未配置 Windows Authenticode 证书。
+
+桌面版使用 Tauri 2 和 SQLite，文件位于 `%LOCALAPPDATA%\com.beiwei91.skilltree\skilltree.sqlite3`。工作区和历史快照在同一数据库，安装目录不含学习数据。桌面版不读取 Web 的 IndexedDB 或 local-data。两端使用设置中的完整 JSON 备份迁移，恢复会覆盖目标工作区，先导出目标数据。
+
+开发构建需要 Node.js、Rust 和 Windows C++ 工具链。安装依赖后运行 `npm.cmd run desktop`，安装程序生成在 `src-tauri/target/release/bundle/nsis/`。桌面前端单独输出到 desktop-dist，不启用 PWA。原生测试使用 `cargo test --release --manifest-path src-tauri/Cargo.toml`，先执行 `npm.cmd run build:desktop` 准备资源。
+
+### 发布桌面更新
+
+同步修改 package.json、package-lock.json、src-tauri/Cargo.toml、Cargo.lock 和 tauri.conf.json 版本。正式发布者在本机将 TAURI_SIGNING_PRIVATE_KEY 指向与内置公钥配对的仓库外私钥，按需设置 TAURI_SIGNING_PRIVATE_KEY_PASSWORD。禁止上传私钥。执行 `npm.cmd run desktop` 后执行 `node scripts/release.mjs "更新说明"`，核对 release/v版本号 下的安装包、.sig、latest.json 和 SHA256.txt，全部附加到 GitHub 相同 v版本号的正式 Release，最后标记为最新。只有发布正式版才会触发新版提示。自行开发无私钥可用 `npx tauri build --no-bundle`。
+
+## Windows 上使用 Web 版
 
 1. 安装 Node.js 22.12 或更高版本，包含 npm。首次安装依赖需要联网。
 2. 双击 `install.cmd` 安装并构建。当前已安装并有 dist 的工作目录可跳过这一步。

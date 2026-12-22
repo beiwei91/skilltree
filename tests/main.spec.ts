@@ -109,3 +109,20 @@ test("节点添加、编辑、解锁、拒绝环、位置持久化", async ({ pa
   await btn(p, "保存").click();
   await expect(p.getByText("新名字")).toBeVisible();
 });
+
+test("两种外观共用学习数据和导航", async ({ page }, info) => {
+  await page.goto("/");
+  await expect(page.locator(".daily-ring")).toContainText("0%");
+  await page.screenshot({ path: info.outputPath("focus.png") });
+  await btn(page, "专注模式").click();
+  await expect(page.locator(".expedition")).toContainText("0 成长值");
+  await expect(page.locator(".daily-ring")).toHaveCount(0);
+  await page.screenshot({
+    animations: "disabled",
+    path: info.outputPath("adventure.png"),
+  });
+  await page.reload();
+  await expect(btn(page, "冒险模式")).toBeVisible();
+  await btn(page, "冒险模式").click();
+  await expect(page.locator(".daily-ring")).toBeVisible();
+});

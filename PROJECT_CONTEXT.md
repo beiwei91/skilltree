@@ -1,5 +1,7 @@
 # SkillTree 项目背景
 
+2.0 起同时提供 Web 与 Windows 桌面版。桌面生产构建使用 Vite desktop 模式，通过 src/repositories/sqlite.ts 调用 src-tauri 的固定命令。SQLite 工作区和快照独立于浏览器，沿用同一份 Zod 数据校验与 JSON 备份格式。下方 IndexedDB 与本地初始化约定适用于 Web 版。
+
 个人学习工具，采用 React、TypeScript、Vite、Dexie 和 Zustand。技能依赖图使用 React Flow 与 Dagre，排期可离线运行。AI 和远程仓库功能按需使用。
 
 ## 数据边界
