@@ -7,6 +7,7 @@ test.beforeEach(async ({ page: p }) => {
 });
 test("主题、容量、任务、备份、拒绝坏文件、完整恢复", async ({ page: p }) => {
   await btn(p, "设置").click();
+  await expect(p.getByText(/快照.*不会导出文件/)).toBeVisible();
   await p.getByLabel("每日可用分钟").fill("150");
   await btn(p, "保存设置").click();
   await expect(p.getByText("设置已保存")).toBeVisible();

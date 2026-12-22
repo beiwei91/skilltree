@@ -194,7 +194,9 @@ export function Home() {
         <section className="card setup row wrap">
           <div className="grow">
             <b>开始规划</b>
-            <small>创建第一条学习路线，或从本地文件导入数据。</small>
+            <small>
+              先建一条学习路线，再到技能树添加想学的内容。已有备份可以直接导入。
+            </small>
           </div>
           <button className="primary" onClick={() => add("路线")}>
             新建路线
@@ -237,8 +239,8 @@ export function Home() {
               </div>
               <small className={total > available ? "danger" : ""}>
                 {total > available
-                  ? "超出预算 " + (total - available) + " 分钟"
-                  : "今日预算 " + available + " 分钟"}
+                  ? "比可用时间多 " + (total - available) + " 分钟"
+                  : "今天可用 " + available + " 分钟"}
               </small>
             </div>
             <SkillPicker date={date} onAdded={() => f("全部")} />
@@ -259,7 +261,7 @@ export function Home() {
             )}
             {overdue.length > 0 && (
               <button className="line" onClick={() => go(2)}>
-                {overdue.length} 项待顺延 · 前往重新规划 <ChevronRight />
+                {overdue.length} 项未按时完成 · 查看安排 <ChevronRight />
               </button>
             )}
             {!tasks.length && (

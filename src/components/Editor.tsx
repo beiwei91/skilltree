@@ -298,7 +298,12 @@ export function Editor({ initial }: { initial: Item }) {
               )}
             {(task || record || node) &&
               field("minutes", record ? "实际分钟" : "预计分钟", "number")}
-            {(task || milestone) && field("weight", "进度权重", "number")}
+            {(task || milestone) &&
+              field(
+                "weight",
+                "进度权重（数字越大，对项目进度的影响越大）",
+                "number",
+              )}
             {(task || record) && field("date", "日期", "date")}
             {(node || route || project) && field("start", "开始日期", "date")}
             {(node || task || project || milestone || route) &&
@@ -306,7 +311,7 @@ export function Editor({ initial }: { initial: Item }) {
             {node &&
               select(
                 "status",
-                "状态（锁定由依赖决定）",
+                "学习状态（掌握所有前置技能后解锁）",
                 statuses.filter((s) => s !== "锁定"),
               )}
             {(node || resource) &&
@@ -365,8 +370,8 @@ export function Editor({ initial }: { initial: Item }) {
           <div className="row wrap">
             {node && check("skip", "跳过前置知识")}
             {task && check("fixed", "固定日期")}
-            {task && check("split", "允许拆分")}
-            {task && check("roll", "自动顺延")}
+            {task && check("split", "允许分几天完成")}
+            {task && check("roll", "重新规划时允许调整日期")}
             {route && check("paused", "暂停路线")}
             {resource && check("favorite", "收藏")}
             {resource && check("archive", "归档")}

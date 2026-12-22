@@ -12,6 +12,8 @@
 
 ### 发布桌面更新
 
+桌面端优先检查 Releases 的 latest.json。连接失败时通过 GitHub API 查询最新正式版及清单附件。发布时保留 v版本号 标签、latest.json 和签名安装包的标准名称，两个通道共用同一公钥和版本校验。
+
 同步修改 package.json、package-lock.json、src-tauri/Cargo.toml、Cargo.lock 和 tauri.conf.json 版本。正式发布者在本机将 TAURI_SIGNING_PRIVATE_KEY 指向与内置公钥配对的仓库外私钥，按需设置 TAURI_SIGNING_PRIVATE_KEY_PASSWORD。禁止上传私钥。执行 `npm.cmd run desktop` 后执行 `node scripts/release.mjs "更新说明"`，核对 release/v版本号 下的安装包、.sig、latest.json 和 SHA256.txt，全部附加到 GitHub 相同 v版本号的正式 Release，最后标记为最新。只有发布正式版才会触发新版提示。自行开发无私钥可用 `npx tauri build --no-bundle`。
 
 ## Windows 上使用 Web 版

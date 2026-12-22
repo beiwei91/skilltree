@@ -33,7 +33,7 @@ export function SkillPicker({
         (options.length ? (
           <>
             <label>
-              可学习节点 · 无前置或前置已掌握
+              可学习节点（不需要先学其他技能，或前置技能已全部掌握）
               <select
                 value={node?.id || ""}
                 onChange={(e) => select(e.target.value)}
@@ -69,7 +69,7 @@ export function SkillPicker({
           <small>
             {d.settings.pause
               ? "请先恢复学习计划。"
-              : "暂无可选节点。请在技能树添加节点、恢复路线或完成前置学习。已安排的技能学习不会重复列出。"}
+              : "暂无可选技能。请先到「技能树」添加节点，或完成已安排的学习任务。暂停的路线和已经选过的待办不会出现在这里。"}
           </small>
         ))}
     </div>

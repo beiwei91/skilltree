@@ -34,7 +34,7 @@ const modes = {
   create: {
     icon: Network,
     title: "创建学习路线",
-    desc: "从目标出发，搭建有前置关系的技能树",
+    desc: "列出需要学的技能，标明哪些要先学",
     question: "你想学会什么？",
     example:
       "我想从零学会网页设计。分成 3 个阶段，列出并行分支、前置知识和每个技能的验收标准。",
@@ -50,7 +50,7 @@ const modes = {
   adjust: {
     icon: SlidersHorizontal,
     title: "调整现有计划",
-    desc: "调整时间、优先级或技能依赖",
+    desc: "修改学习时间、任务优先级或技能的学习顺序",
     question: "你想调整哪些内容？",
     example:
       "把本周未完成的练习移到接下来有空的学习日。保留固定任务，不增加每天的学习时间。",

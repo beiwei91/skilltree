@@ -111,6 +111,7 @@ fn main() {
             write_workspace,
             history,
             updates::check_update,
+            updates::open_releases,
             updates::install_update
         ])
         .run(tauri::generate_context!())

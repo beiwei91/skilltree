@@ -54,7 +54,7 @@ export function Plan() {
     change((d) => {
       const t = find(d, id);
       if (!t || t.fixed || t.done || t.kind !== "任务")
-        throw Error("仅可移动未锁定的待办");
+        throw Error("只有未完成且没有固定日期的任务可以移动");
       if (
         t.date !== date &&
         onDay(d, date).reduce(
@@ -64,7 +64,7 @@ export function Plan() {
           t.minutes >
           capacity(d, date)
       )
-        throw Error("目标日期剩余容量不足");
+        throw Error("这一天剩下的学习时间不够，请换一天或增加可用时间");
       if (t.date !== date) {
         t.date = date;
         t.parts = [];
@@ -146,8 +146,8 @@ export function Plan() {
         <section className="card stack">
           <h2>调整预览</h2>
           <small>
-            按已完成任务的实际耗时估计，系数 {preview.speed.toFixed(2)}
-            。可修改截止日、允许拆分或调整容量。
+            根据过去的学习记录，按预计时长的 {Math.round(preview.speed * 100)}%
+            安排任务。确认后才会改动计划。时间不够时，可以延后截止日、允许分几天完成，或增加当天的学习时间。
           </small>
           {preview.warnings.map((w, i) => (
             <div key={i} className="danger">
@@ -231,7 +231,7 @@ export function Plan() {
           />
         </div>
         <div className="row wrap toolbar">
-          <small>当日容量（分钟）</small>
+          <small>当天可用的学习时间（分钟）</small>
           <input
             key={date + capacity(d, date)}
             type="number"
@@ -338,7 +338,8 @@ export function Plan() {
         {d.settings.slot && <small>学习时段 · {d.settings.slot}</small>}
         {backlog.length > 0 && (
           <small>
-            有 {backlog.length} 项过期任务，可通过重新规划预览顺延。
+            有 {backlog.length}{" "}
+            项任务已过计划日期但还没完成。点「重新规划」可先查看新的安排。
           </small>
         )}
       </section>
