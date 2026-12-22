@@ -1,3 +1,5 @@
+import { ModelSettings } from "../components/ai/ModelSettings";
+import { PlanFiles } from "../components/ai/PlanFiles";
 import { useState, useEffect } from "react";
 import { type Config, validate, today, type Data, find } from "../models";
 import { useApp, change, toast, get } from "../stores";
@@ -6,13 +8,16 @@ import { json } from "../services/files";
 import { Transfer } from "../components/Transfer";
 import { weekdays } from "./Home";
 export function Settings() {
-  const { d, rev } = useApp(),
+  const { d, rev, focusId } = useApp(),
     s = d.settings,
     [v, u] = useState(s),
     [history, h] = useState<Snapshot[]>([]);
   useEffect(() => {
     repo.history().then(h);
   }, [rev]);
+  useEffect(() => {
+    if (focusId) document.getElementById(focusId)?.scrollIntoView();
+  }, [focusId]);
   function patch(p: Partial<Config>) {
     u({ ...v, ...p });
   }
@@ -167,6 +172,9 @@ export function Settings() {
               x.settings = {
                 ...v,
                 backup: s.backup,
+                endpoint: x.settings.endpoint,
+                model: x.settings.model,
+                temperature: x.settings.temperature,
                 dark: s.dark,
                 game: s.game,
               };
@@ -178,7 +186,8 @@ export function Settings() {
           保存设置
         </button>
       </section>
-      <section className="card stack">
+      <ModelSettings />
+      <section className="card stack" id="plan-files">
         <h2>数据与备份</h2>
         <p>
           IndexedDB
@@ -210,6 +219,7 @@ export function Settings() {
           </label>
           <button onClick={() => change(() => {}, "手动快照")}>创建快照</button>
         </div>
+        <PlanFiles />
         <Transfer />
         <details>
           <summary>历史版本与撤销 · {history.length}</summary>

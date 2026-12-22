@@ -37,6 +37,8 @@ for (const mobile of [false, true]) {
         p.getByText("0/60 分钟", { exact: false }).first(),
       ).toBeVisible();
       await btn("AI 规划助手").click();
+      await btn("生成学习计划").click();
+      await btn("已有 AI 回复").click();
       await p
         .getByPlaceholder("粘贴 JSON 建议")
         .fill(JSON.stringify({ schemaVersion: 1, items: tasks }));

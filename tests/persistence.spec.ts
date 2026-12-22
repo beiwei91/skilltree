@@ -75,6 +75,7 @@ test("PWA 更新检查与离线重载", async ({ page: p, context }) => {
 });
 test("无密钥预览与撤销、笔记自动保存", async ({ page: p }) => {
   await btn(p, "AI 规划助手").click();
+  await btn(p, "已有 AI 回复").click();
   await p.locator("input[type=file]").setInputFiles("public/plan.example.json");
   await btn(p, "确认导入 2 项").click();
   await expect(p.getByRole("status")).toContainText("已导入");

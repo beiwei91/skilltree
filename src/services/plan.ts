@@ -7,7 +7,6 @@ import {
   type Data,
   type Item,
   active,
-  today,
 } from "../models";
 import { capacity, parts, paused } from "./scheduler";
 const patch = fields
@@ -64,11 +63,24 @@ export function exportPlan(d: Data, tree = false) {
   });
 }
 export function propose(d: Data, input: unknown, scope = "", create = false) {
+  const { rows, conflicts } = inspectPlan(d, input, scope, create);
+  if (conflicts.length) throw Error(conflicts[0]);
+  return rows;
+}
+// 结构错误直接拒绝。时间冲突保留模拟结果用于解释，不能写入。
+export function inspectPlan(
+  d: Data,
+  input: unknown,
+  scope = "",
+  create = false,
+) {
+  const conflicts: string[] = [];
   const data = structuredClone(d),
     seen = new Set<string>(),
     rows: Item[] = [];
   for (const p of plan.parse(input).items) {
-    if (seen.has(p.id)) throw Error("重复 ID " + p.id);
+    if (seen.has(p.id))
+      throw Error("有重复条目，请让 AI 为每个新条目分配不同的标识。");
     seen.add(p.id);
     if (scope && p.id !== scope) throw Error("只能修改指定任务");
     const old = find(data, p.id);
@@ -79,15 +91,31 @@ export function propose(d: Data, input: unknown, scope = "", create = false) {
         old.kind !== p.kind ||
         (p.version !== undefined && old.version !== p.version))
     )
-      throw Error("ID、类型或版本冲突：" + old.title);
+      throw Error(
+        (create
+          ? "仅新增模式不能修改已有条目。请切换到调整现有计划或重新生成。"
+          : "条目类型或版本已变化，请重新获取建议。") + old.title,
+      );
     const next = item(p.kind, "", { ...old, ...p });
+    if (!next.title.trim()) throw Error("有新增条目缺少名称，请补充后重试。");
+    next.title = next.title.trim();
     if (old && JSON.stringify(next) === JSON.stringify(old)) continue;
-    if (old?.done || (old?.fixed && next.date !== old.date))
+    if (
+      old &&
+      !p.parts &&
+      (next.minutes !== old.minutes || next.date !== old.date)
+    )
+      next.parts = [];
+    if (
+      old?.done ||
+      (old?.fixed &&
+        (next.date !== old.date ||
+          !next.fixed ||
+          JSON.stringify(next.parts) !== JSON.stringify(old.parts)))
+    )
       throw Error("已完成或已锁定：" + old.title);
     if (next.kind === "任务") {
       if (!next.date || !next.minutes) throw Error("任务缺少日期或耗时");
-      if (!p.parts && (p.minutes !== undefined || p.date !== undefined))
-        next.parts = [];
       if (next.done && next.deps.some((id) => !find(data, id)?.done))
         throw Error("请先完成前置任务");
       if (
@@ -100,7 +128,8 @@ export function propose(d: Data, input: unknown, scope = "", create = false) {
       )
         throw Error("拆分日期冲突");
     }
-    if (next.kind === "节点" && !next.route) throw Error("请提供路线 ID");
+    if (next.kind === "节点" && !next.route)
+      throw Error(next.title + " 缺少所属路线，请让 AI 补全路线关联。");
     if (old) Object.assign(old, next);
     else data.items.push(next);
     rows.push(next);
@@ -121,52 +150,25 @@ export function propose(d: Data, input: unknown, scope = "", create = false) {
         return !p.done && (paused(data, p) || parts(p).at(-1)!.date > i.date);
       })
     )
-      throw Error("依赖时间冲突：" + i.title);
+      conflicts.push(i.title + " 的前置任务尚未排好，请调整先后顺序。");
     if (!i.done && i.due && parts(i).at(-1)!.date > i.due && seen.has(i.id))
-      throw Error("截止日期冲突：" + i.title);
+      conflicts.push(i.title + " 计划完成时间晚于截止日 " + i.due + "。");
     for (const p of parts(i)) {
       const load = (loads.get(p.date) || 0) + p.minutes;
-      if (load > capacity(data, p.date))
-        throw Error(
-          p.date + " 超出容量 " + (load - capacity(data, p.date)) + " 分钟",
-        );
       loads.set(p.date, load);
     }
   }
-  return rows;
-}
-export function prompt(d: Data, request: string) {
-  const { goal, budget, week, overrides, zone, phases } = d.settings;
-  return (
-    "只返回 JSON 对象，items 仅含新增或变更项。更新沿用 id 和 version，新建使用英文数字短横线 ID。依赖使用 ID，学习日 0 为星期日，时间单位分钟。" +
-    JSON.stringify({
-      today: today(zone),
-      zone,
-      goal,
-      budget,
-      week,
-      overrides,
-      phases,
-      request,
-      current: exportPlan(d).items.map((i) => ({
-        id: i.id,
-        kind: i.kind,
-        title: i.title,
-        version: i.version,
-        date: i.date,
-        due: i.due,
-        node: i.node,
-        route: i.route,
-        minutes: i.minutes,
-        done: i.done,
-        progress: i.progress,
-        status: i.status,
-        deps: i.deps,
-        priority: i.priority,
-        paused: i.paused,
-        fixed: i.fixed,
-      })),
-      schema,
-    })
-  );
+  for (const [date, load] of loads) {
+    const limit = capacity(data, date);
+    if (load > limit)
+      conflicts.push(
+        date +
+          " 超出容量 " +
+          (load - limit) +
+          " 分钟" +
+          (limit === 0 ? "（休息日）" : "") +
+          "。",
+      );
+  }
+  return { rows, conflicts };
 }

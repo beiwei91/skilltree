@@ -4,6 +4,7 @@ const btn = (p: Page, name: string) =>
 async function init(p: Page) {
   await p.goto("/");
   await btn(p, "AI 规划助手").click();
+  await btn(p, "已有 AI 回复").click();
   await p.getByPlaceholder("粘贴 JSON 建议").fill(
     JSON.stringify({
       schemaVersion: 1,

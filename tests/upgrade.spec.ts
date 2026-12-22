@@ -64,7 +64,7 @@ test("Excel 导出、编辑与合并", async ({ page: p }, info) => {
   await p.getByLabel("名称", { exact: true }).fill("表格任务");
   await p.getByText("保存", { exact: true }).click();
   await expect(p.getByText("表格任务")).toBeVisible();
-  await p.getByText("AI 规划助手").first().click();
+  await p.getByText("设置").first().click();
   const wait = p.waitForEvent("download");
   await p.getByText("Excel 导出任务").click();
   const book = new ExcelJS.Workbook();
@@ -76,7 +76,7 @@ test("Excel 导出、编辑与合并", async ({ page: p }, info) => {
   sheet.getCell("B2").value = "更新后的实践";
   const dest = info.outputPath("tasks.xlsx");
   writeFileSync(dest, Buffer.from(await book.xlsx.writeBuffer()));
-  await p.locator("input[type=file]").setInputFiles(dest);
+  await p.locator('input[accept=".xlsx"]').setInputFiles(dest);
   await p.getByText("确认导入 1 项").click({ timeout: 5000 });
   await expect(p.getByRole("status")).toContainText("已导入");
 });

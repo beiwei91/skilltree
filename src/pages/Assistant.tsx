@@ -1,323 +1,496 @@
-import { useState } from "react";
-import { type Item, active, find } from "../models";
-import { useApp, change, put, toast } from "../stores";
-import { prompt, propose, exportPlan, example, schema } from "../services/plan";
-import { json } from "../services/files";
-let secret = "";
+import { useState, useEffect, useRef } from "react";
+import {
+  Network,
+  CalendarPlus,
+  SlidersHorizontal,
+  Check,
+  ArrowRight,
+  Copy,
+  FileUp,
+  ShieldCheck,
+  Settings,
+  Send,
+  ChevronLeft,
+  Sparkles,
+  FolderOpen,
+} from "lucide-react";
+import { active, today } from "../models";
+import { useApp, go, toast } from "../stores";
+import {
+  adviceError,
+  defaultsFor,
+  makePrompt,
+  readReply,
+  review,
+  type Intent,
+  type Options,
+} from "../services/advice";
+import { requestModel } from "../services/model";
+import { shift } from "../services/scheduler";
+import { Preview, simulate, type PreviewData } from "../components/ai/Preview";
+import "../assistant.css";
+
+const modes = {
+  create: {
+    icon: Network,
+    title: "创建学习路线",
+    desc: "从目标出发，搭建有前置关系的技能树",
+    question: "你想学会什么？",
+    example:
+      "我想从零学会网页设计。分成 3 个阶段，列出并行分支、前置知识和每个技能的验收标准。",
+  },
+  schedule: {
+    icon: CalendarPlus,
+    title: "生成学习计划",
+    desc: "把技能拆成每天能完成的练习",
+    question: "这段时间想完成什么？",
+    example:
+      "优先练习可以学习的技能，每天安排一次动手实践，写清完成标准，保留休息日。",
+  },
+  adjust: {
+    icon: SlidersHorizontal,
+    title: "调整现有计划",
+    desc: "调整时间、优先级或技能依赖",
+    question: "你想调整哪些内容？",
+    example:
+      "把本周未完成的练习移到接下来有空的学习日。保留固定任务，不增加每天的学习时间。",
+  },
+};
+const steps = ["描述需求", "获取建议", "查看变化", "完成"];
 export function Assistant() {
   const { d, rev } = useApp();
-  const [raw, r] = useState(""),
-    [request, q] = useState(""),
-    [scope, s] = useState(""),
-    [mode, m] = useState("合并更新"),
-    [preview, p] = useState<{ rows: Item[]; rev: number }>(),
-    [error, e] = useState("");
-  const [endpoint, u] = useState(d.settings.endpoint),
-    [model, l] = useState(d.settings.model),
-    [temp, t] = useState(d.settings.temperature),
-    [busy, b] = useState(false);
-  function check(text = raw) {
-    p(undefined);
+  const date = today(d.settings.zone);
+  const [options, setOptions] = useState(() => defaultsFor("create", date));
+  const [request, setRequest] = useState(""),
+    [raw, setRaw] = useState(""),
+    [error, setError] = useState("");
+  const [step, setStep] = useState(0),
+    [busy, setBusy] = useState(false),
+    [fallback, setFallback] = useState("");
+  const [data, setData] = useState<PreviewData>();
+  const top = useRef<HTMLDivElement>(null);
+  const mode = modes[options.intent],
+    schedule = options.intent === "schedule",
+    adjust = options.intent === "adjust";
+  const configured = !!(d.settings.endpoint && d.settings.model);
+  const end = options.start ? shift(options.start, options.days - 1) : "";
+  useEffect(() => {
+    top.current?.scrollIntoView({ block: "start" });
+  }, [step]);
+  function reset(intent: Intent) {
+    setOptions(defaultsFor(intent, date));
+    setRequest("");
+    setRaw("");
+    setError("");
+    setData(undefined);
+    setStep(0);
+    setFallback("");
+  }
+  function update(p: Partial<Options>) {
+    setOptions({ ...options, ...p });
+    setFallback("");
+    setError("");
+  }
+  function preview(text: string) {
+    setError("");
     try {
-      if (text.length > 8000000) throw Error("计划过大");
-      const rows = propose(d, JSON.parse(text), scope, mode === "仅新增");
-      p({ rows, rev });
-      e(rows.length ? "" : "没有变更");
+      const { rows, conflicts } = review(d, readReply(text), options);
+      setData(simulate(d, rows, rev, conflicts));
+      setStep(2);
     } catch (err) {
-      e(String(err).slice(0, 500));
+      setError(adviceError(err));
     }
   }
-  async function file(file?: File) {
-    if (!file) return;
+  async function file(f?: File) {
+    if (!f) return;
+    setBusy(true);
     try {
-      if (file.size > 8000000) throw Error("文件过大");
-      const text = file.name.endsWith(".xlsx")
-        ? JSON.stringify(
-            await (await import("../services/excel")).readExcel(file),
-          )
-        : await file.text();
-      r(text);
-      check(text);
+      if (f.size > 8000000)
+        throw Error("文件过大，请选择 8 MB 以内的计划文件。");
+      const text = await f.text();
+      setRaw(text);
+      preview(text);
     } catch (err) {
-      p(undefined);
-      e(String(err));
-    }
-  }
-  async function api(test: boolean) {
-    b(true);
-    try {
-      const url = new URL(endpoint.replace(/\/$/, "") + "/chat/completions");
-      if (
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash ||
-        (url.protocol !== "https:" &&
-          !(
-            url.protocol === "http:" &&
-            ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-          ))
-      )
-        throw Error("请使用 HTTPS 或本机回环地址，不要在地址中包含凭据");
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(secret ? { Authorization: "Bearer " + secret } : {}),
-        },
-        redirect: "error",
-        signal: AbortSignal.timeout(90000),
-        body: JSON.stringify({
-          temperature: temp,
-          model,
-          messages: [
-            { role: "user", content: test ? "回复 OK" : prompt(d, request) },
-          ],
-        }),
-      });
-      if (!res.ok) throw Error("HTTP " + res.status);
-      const text = (await res.json()).choices[0].message.content;
-      if (test) toast("连接成功");
-      else {
-        r(text);
-        check(text);
-      }
-    } catch (err) {
-      toast("请求失败，请检查地址、模型、CORS 或网络限制。" + err);
+      setError(adviceError(err));
     } finally {
-      b(false);
+      setBusy(false);
     }
   }
+  async function copy() {
+    let text: string;
+    try {
+      text = makePrompt(d, request, options);
+    } catch (err) {
+      setError(adviceError(err));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setFallback("");
+      toast("已复制，请粘贴到你使用的 AI 对话中。");
+    } catch {
+      setFallback(text);
+    }
+  }
+  async function send() {
+    setError("");
+    setBusy(true);
+    try {
+      const response = await requestModel(
+        d.settings,
+        makePrompt(d, request, options),
+      );
+      setRaw(response);
+      preview(response);
+    } catch (err) {
+      setError(adviceError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const privacy =
+    options.intent === "create"
+      ? "仅使用本次需求、日期、时区和格式说明，不附带现有计划。"
+      : schedule
+        ? options.route
+          ? "包含所选路线的技能、任务摘要和每日剩余时间。"
+          : "不限路线时包含全部路线、技能和任务摘要，以及每日剩余时间。"
+        : options.task
+          ? "仅附带所选任务的摘要及时间限制。"
+          : "包含学习目标、阶段、现有路线、技能、任务、项目、进度和时间限制。";
+  const invalid = schedule && !options.start;
   return (
-    <div className="stack">
-      <h1>AI 规划助手</h1>
-      <section className="card stack">
-        <h2>学习计划与技能树</h2>
-        <p>
-          无需配置模型即可使用
-          JSON。复制内容包含目标、任务和进度，粘贴到外部服务前请确认隐私。
-        </p>
-        <textarea
-          rows={3}
-          placeholder="描述希望如何修改计划"
-          value={request}
-          onChange={(event) => q(event.target.value)}
-        />
+    <div className="stack ai" ref={top}>
+      <div className="row between wrap">
+        <h1>AI 规划助手</h1>
         <div className="row wrap">
-          <button
-            className="primary"
-            onClick={async () => {
-              const text = prompt(d, request);
-              try {
-                await navigator.clipboard.writeText(text);
-                toast("已复制提示词");
-              } catch {
-                r(text);
-                p(undefined);
-                toast("请从下方文本框手动复制");
-              }
-            }}
-          >
-            复制给 AI
+          <button className="plain" onClick={() => go(9, "plan-files")}>
+            <FolderOpen />
+            数据管理
           </button>
-          <button onClick={() => json("学习计划", exportPlan(d))}>
-            导出计划
+          <button className="plain" onClick={() => go(9, "model-settings")}>
+            <Settings />
+            模型设置
           </button>
-          <button onClick={() => json("技能树", exportPlan(d, true))}>
-            导出技能树
-          </button>
-          <button onClick={() => json("示例", example)}>示例 JSON</button>
-          <button onClick={() => json("Schema", schema)}>完整 Schema</button>
         </div>
-        <div className="row wrap">
-          {(["任务", "记录"] as const).map((k) => (
-            <button
-              key={k}
-              onClick={async () => {
-                try {
-                  await (
-                    await import("../services/excel")
-                  ).excel(active(d, k), k);
-                } catch (err) {
-                  toast(err);
-                }
-              }}
-            >
-              Excel 导出{k}
-            </button>
-          ))}
-        </div>
-        <details>
-          <summary>可选 · OpenAI 兼容 API / Ollama / LM Studio</summary>
-          <div className="stack">
-            <p>
-              填写包含 /v1 的 Base
-              URL，可指向本地代理。密钥仅保留在本页内存，浏览器脚本可读取。服务需允许当前网址跨域访问，HTTPS
-              页面访问本机 HTTP
-              可能受混合内容和本地网络权限限制。发送时会提交计划和修改要求。
-            </p>
-            <label>
-              Base URL
-              <input
-                value={endpoint}
-                onChange={(event) => u(event.target.value)}
-                placeholder="http://localhost:11434/v1"
-              />
-            </label>
-            <label>
-              模型
-              <input
-                value={model}
-                onChange={(event) => l(event.target.value)}
-              />
-            </label>
-            <label>
-              温度
-              <input
-                type="number"
-                step=".1"
-                min="0"
-                max="2"
-                value={temp}
-                onChange={(event) => t(+event.target.value)}
-              />
-            </label>
-            <label>
-              会话密钥
-              <input
-                autoComplete="off"
-                type="password"
-                defaultValue={secret}
-                onChange={(event) => (secret = event.target.value)}
-              />
-            </label>
-            <div className="row wrap">
+      </div>
+      {step === 0 ? (
+        <div className="ai-modes">
+          {(Object.keys(modes) as Intent[]).map((key) => {
+            const entry = modes[key],
+              Icon = entry.icon;
+            return (
               <button
+                key={key}
+                aria-label={entry.title}
+                aria-pressed={key === options.intent}
                 onClick={() => {
-                  if (
-                    /[?#@]/.test(endpoint) ||
-                    (secret && endpoint.includes(secret))
-                  )
-                    return toast("请移除地址中的凭据");
-                  change((d) =>
-                    Object.assign(d.settings, {
-                      endpoint,
-                      model,
-                      temperature: temp,
-                    }),
-                  ).then((ok) => ok && toast("配置已保存"));
+                  if (key !== options.intent) reset(key);
                 }}
               >
-                保存配置
+                <span className="ai-icon">
+                  <Icon />
+                </span>
+                <span>
+                  <strong>{entry.title}</strong>
+                  <small>{entry.desc}</small>
+                </span>
+                {key === options.intent && <Check />}
               </button>
-              <button disabled={busy} onClick={() => api(true)}>
-                测试连接
+            );
+          })}
+        </div>
+      ) : (
+        <h2>
+          <mode.icon />
+          {mode.title}
+        </h2>
+      )}
+      <ol className="ai-steps">
+        {steps.map((label, index) => (
+          <li
+            key={label}
+            aria-current={index === step ? "step" : undefined}
+            className={index <= step ? "reached" : ""}
+          >
+            <span>{index < step ? <Check /> : index + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
+      {step === 0 && (
+        <section className="card stack ai-form">
+          <div className="row between wrap">
+            <h2>{mode.question}</h2>
+            <button className="plain" onClick={() => setRequest(mode.example)}>
+              <Sparkles />
+              填入示例
+            </button>
+          </div>
+          {schedule && (
+            <div className="ai-period">
+              <label>
+                学习路线
+                <select
+                  value={options.route}
+                  onChange={(e) => update({ route: e.target.value })}
+                >
+                  <option value="">不限路线</option>
+                  {active(d, "路线")
+                    .filter((i) => !i.paused)
+                    .map((i) => (
+                      <option value={i.id} key={i.id}>
+                        {i.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                开始日期
+                <input
+                  type="date"
+                  value={options.start}
+                  onChange={(e) => update({ start: e.target.value })}
+                />
+              </label>
+              <label>
+                计划天数
+                <select
+                  value={options.days}
+                  onChange={(e) => update({ days: +e.target.value })}
+                >
+                  {[1, 3, 7, 14, 28].map((n) => (
+                    <option value={n} key={n}>
+                      {n} 天
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {adjust && (
+            <div className="duo">
+              <label>
+                修改范围
+                <select
+                  value={options.task}
+                  onChange={(e) =>
+                    update({ task: e.target.value, onlyNew: false })
+                  }
+                >
+                  <option value="">不限任务</option>
+                  {active(d, "任务")
+                    .filter((i) => !i.done)
+                    .map((i) => (
+                      <option key={i.id} value={i.id}>
+                        仅 {i.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                导入方式
+                <select
+                  value={options.onlyNew ? "仅新增" : "合并更新"}
+                  disabled={!!options.task}
+                  onChange={(e) =>
+                    update({ onlyNew: e.target.value === "仅新增" })
+                  }
+                >
+                  <option>合并更新</option>
+                  <option>仅新增</option>
+                </select>
+              </label>
+            </div>
+          )}
+          <textarea
+            aria-label="描述需求"
+            rows={4}
+            value={request}
+            onChange={(e) => {
+              setRequest(e.target.value);
+              setFallback("");
+            }}
+            placeholder={mode.example}
+          />
+          <small>
+            <ShieldCheck />
+            {schedule
+              ? "只新增所选日期内的任务" +
+                (end ? "，截至 " + end : "") +
+                "。已有任务保持不变。"
+              : adjust
+                ? "按原条目更新，未提及的内容保持不变。"
+                : "默认只新增路线和节点。创建后可单独安排每日任务。"}
+          </small>
+          <div className="row wrap between">
+            <button disabled={invalid} onClick={() => setStep(1)}>
+              已有 AI 回复
+            </button>
+            <button
+              className="primary"
+              disabled={!request.trim() || invalid}
+              onClick={() => setStep(1)}
+            >
+              下一步，获取建议
+              <ArrowRight />
+            </button>
+          </div>
+        </section>
+      )}
+      {step === 1 && (
+        <section className="card stack ai-form">
+          <div className="row between wrap">
+            <h2>{request.trim() ? "获取 AI 建议" : "导入已有建议"}</h2>
+            <button
+              className="plain"
+              disabled={busy}
+              onClick={() => {
+                setStep(0);
+                setError("");
+              }}
+            >
+              <ChevronLeft />
+              返回需求
+            </button>
+          </div>
+          {request.trim() && (
+            <>
+              <div className="ai-request">{request}</div>
+              <p>
+                点击「复制给 AI」，粘贴到 ChatGPT
+                等对话中。收到回复后，在下方粘贴完整建议或选择文件。
+              </p>
+              <small>
+                <ShieldCheck />
+                {privacy} 不会自动发送。请先确认内容和接收方。
+              </small>
+              <div className="row wrap">
+                <button className="primary" disabled={busy} onClick={copy}>
+                  <Copy />
+                  复制给 AI
+                </button>
+                {configured && (
+                  <button disabled={busy} onClick={send}>
+                    <Send />
+                    {busy ? "处理中…" : "直接发送至 " + d.settings.model}
+                  </button>
+                )}
+              </div>
+              {configured && (
+                <small>直接发送地址 · {d.settings.endpoint}</small>
+              )}
+              {fallback && (
+                <label>
+                  浏览器不允许复制，请手动复制下方已选中的需求
+                  <textarea
+                    autoFocus
+                    readOnly
+                    rows={3}
+                    value={fallback}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </label>
+              )}
+            </>
+          )}
+          <div className="row between wrap">
+            <h3>AI 回复</h3>
+            <div className="row wrap">
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  try {
+                    const text = await navigator.clipboard.readText();
+                    setRaw(text);
+                    preview(text);
+                  } catch {
+                    setError("未能读取剪贴板，请在下方手动粘贴 AI 回复。");
+                  }
+                }}
+              >
+                粘贴并预览
               </button>
-              <button disabled={busy} onClick={() => api(false)}>
-                发送计划并生成建议
-              </button>
+              <label className="button">
+                <FileUp />
+                选择计划文件
+                <input
+                  type="file"
+                  hidden
+                  accept=".json,.txt"
+                  disabled={busy}
+                  onChange={(e) => {
+                    file(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
             </div>
           </div>
-        </details>
-      </section>
-      <section className="card stack">
-        <h2>预览与导入</h2>
-        <div className="row wrap toolbar">
-          <select
-            value={mode}
-            onChange={(event) => {
-              m(event.target.value);
-              p(undefined);
+          <textarea
+            rows={5}
+            aria-label="AI 回复"
+            placeholder="粘贴 JSON 建议"
+            value={raw}
+            disabled={busy}
+            onChange={(e) => {
+              setRaw(e.target.value);
+              setError("");
             }}
-          >
-            <option>合并更新</option>
-            <option>仅新增</option>
-          </select>
-          <select
-            value={scope}
-            onChange={(event) => {
-              s(event.target.value);
-              p(undefined);
-            }}
-          >
-            <option value="">不限任务</option>
-            {active(d, "任务").map((i) => (
-              <option key={i.id} value={i.id}>
-                仅 {i.title}
-              </option>
-            ))}
-          </select>
-          <label className="button">
-            选择 JSON / Excel 任务
-            <input
-              hidden
-              type="file"
-              accept=".json,.xlsx"
-              onChange={(event) => {
-                file(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
-          </label>
-        </div>
-        <textarea
-          rows={6}
-          placeholder="粘贴 JSON 建议"
-          value={raw}
-          onChange={(event) => {
-            r(event.target.value);
-            p(undefined);
-          }}
-        />
-        <button onClick={() => check()}>校验并预览</button>
-        {error && <div className="danger">{error}</div>}
-        {preview && preview.rows.length > 0 && (
-          <>
-            <div className="choices">
-              {preview.rows.map((i) => {
-                const old = find(d, i.id);
-                return (
-                  <details key={i.id}>
-                    <summary>
-                      {old ? "修改" : "新增"}
-                      {i.kind} · {i.title}
-                    </summary>
-                    {Object.entries(i)
-                      .filter(
-                        ([k, v]) =>
-                          JSON.stringify(old?.[k as keyof Item]) !==
-                          JSON.stringify(v),
-                      )
-                      .map(([k, v]) => (
-                        <p key={k}>
-                          {k} · {JSON.stringify(old?.[k as keyof Item])} →{" "}
-                          {JSON.stringify(v)}
-                        </p>
-                      ))}
-                  </details>
-                );
-              })}
+          />
+          <small>
+            可直接粘贴代码块，不用逐行阅读。只接受结构化建议，完整备份请到设置中恢复。
+          </small>
+          {error && (
+            <div role="alert" className="ai-error">
+              {error}
             </div>
+          )}
+          <button
+            className="primary"
+            disabled={busy || !raw.trim()}
+            onClick={() => preview(raw)}
+          >
+            校验并预览
+            <ArrowRight />
+          </button>
+        </section>
+      )}
+      {step === 2 && data && (
+        <Preview
+          data={data}
+          rev={rev}
+          back={() => {
+            setStep(1);
+            setData(undefined);
+          }}
+          done={() => setStep(3)}
+        />
+      )}
+      {step === 3 && data && (
+        <section className="card center stack">
+          <span className="ai-icon">
+            <Check />
+          </span>
+          <h2>已应用 {data.rows.length} 项变化</h2>
+          <small>
+            需撤销时，请在设置中打开「历史版本与撤销」，恢复导入前的计划。
+          </small>
+          <div className="row wrap">
+            <button onClick={() => reset(options.intent)}>继续规划</button>
             <button
-              disabled={rev !== preview.rev}
-              className="primary"
               onClick={() =>
-                change(
-                  (x) => preview.rows.forEach((i) => put(x, i)),
-                  "导入前",
-                ).then((ok) => {
-                  if (ok) {
-                    p(undefined);
-                    toast("已导入，可在设置中撤销");
-                  }
-                })
+                go(1, data.rows.find((i) => i.kind === "节点")?.id)
               }
             >
-              确认导入 {preview.rows.length} 项
+              查看技能树
             </button>
-          </>
-        )}
-      </section>
+            <button className="primary" onClick={() => go(2)}>
+              查看学习计划
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
