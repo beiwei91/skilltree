@@ -4,6 +4,20 @@ import tailwind from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   base: "./",
+  server: {
+    fs: {
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem}",
+        "**/.git/**",
+        "**/local-data/**",
+        "**/private/**",
+        "**/backups/**",
+        "**/exports/**",
+      ],
+    },
+  },
   plugins: [
     react(),
     tailwind(),

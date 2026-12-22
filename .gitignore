@@ -7,7 +7,9 @@ playwright-report
 /screen*.png
 /SkillTree-*.zip
 
-# 个人文件仅在仓库外保管
+# 本地工作区与备份不进入版本库
+/src/data/templates/
+/skilltree-public/
 private/
 local-data/
 backups/

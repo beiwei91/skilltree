@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { repo } from "../repositories";
+import { initialPlan } from "../repositories/initial";
 import {
   type Data,
   type Item,
@@ -53,6 +54,15 @@ export async function load() {
     const row = await repo.read();
     if (row && row.rev >= get().rev)
       set({ d: validate(row.data), rev: row.rev, first: false });
+    else if (!row && !get().ready) {
+      try {
+        const initial = await initialPlan();
+        // 读取文件期间，其他标签页可能已经完成了初始化。
+        if (initial && get().rev === 0) set({ d: initial });
+      } catch {
+        toast("本地初始计划暂时不可用。请检查文件或从设置导入备份。");
+      }
+    }
     set({ ready: true });
   } catch (e) {
     set({ fatal: "本地数据库读取失败，已停止写入。" + e });

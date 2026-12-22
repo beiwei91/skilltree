@@ -30,6 +30,7 @@ import { active, find, today, state } from "../models";
 import { Task } from "../components/Tasks";
 import { Landscape } from "../components/Landscape";
 import { onDay, shift, minutes, capacity } from "../services/scheduler";
+import { createWorkspace } from "../data/empty";
 
 export const weekdays = "日一二三四五六";
 export function Home() {
@@ -121,7 +122,23 @@ export function Home() {
           </div>
         </div>
       </div>
-      {first && (
+      {first && d.items.length > 0 && (
+        <section className="card setup row wrap">
+          <div className="grow">
+            <b>本地计划预览</b>
+            <small>首次编辑或启用后保存到此浏览器，原文件保持不变。</small>
+          </div>
+          <button className="primary" onClick={() => change(() => {})}>
+            启用计划
+          </button>
+          <button
+            onClick={() => change((d) => Object.assign(d, createWorkspace()))}
+          >
+            空白开始
+          </button>
+        </section>
+      )}
+      {first && !d.items.length && (
         <section className="card setup row wrap">
           <div className="grow">
             <b>开始规划</b>
