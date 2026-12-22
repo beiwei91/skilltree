@@ -1,3 +1,4 @@
+import { availableSkills, readySkill, skillTaskType } from "../services/study";
 import { create } from "zustand";
 import { repo } from "../repositories";
 import { initialPlan } from "../repositories/initial";
@@ -147,9 +148,42 @@ export function put(d: Data, i: Item) {
   else d.items.push(v);
   award(d, v);
 }
+export function planSkill(node: Item, date: string) {
+  return change((d) => {
+    const current = availableSkills(d).find((n) => n.id === node.id);
+    if (!current || current.version !== node.version)
+      throw Error("节点已变更或已安排，请重新选择");
+    put(
+      d,
+      item("任务", current.title, {
+        type: skillTaskType,
+        node: current.id,
+        date,
+        category: current.category,
+        minutes: current.minutes || 30,
+      }),
+    );
+  }, "任务变更前").then((ok) => {
+    if (ok) toast("已加入学习计划 · " + date);
+    return ok;
+  });
+}
+
+// 仅手动完成自选任务时联动，导入和普通练习沿用原有行为。
+export function saveItem(d: Data, i: Item) {
+  const completing =
+    i.kind === "任务" &&
+    i.type === skillTaskType &&
+    i.done &&
+    !i.deleted &&
+    find(d, i.id)?.done === false;
+  put(d, i);
+  const node = completing && find(d, i.node);
+  if (node && readySkill(d, node)) put(d, { ...node, status: "已掌握" });
+}
 export function save(i: Item) {
   return change(
-    (d) => put(d, i),
+    (d) => saveItem(d, i),
     i.kind === "任务" && find(get().d, i.id)?.date !== i.date
       ? "任务变更前"
       : undefined,

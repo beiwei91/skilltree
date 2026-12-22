@@ -27,6 +27,7 @@ import {
 import { useState } from "react";
 import { useApp, set, go, change, add, start } from "../stores";
 import { active, find, today, state } from "../models";
+import { SkillPicker } from "../components/SkillPicker";
 import { Task } from "../components/Tasks";
 import { Landscape } from "../components/Landscape";
 import { onDay, shift, minutes, capacity } from "../services/scheduler";
@@ -200,6 +201,7 @@ export function Home() {
                   : "今日预算 " + available + " 分钟"}
               </small>
             </div>
+            <SkillPicker date={date} onAdded={() => f("全部")} />
             {visible.map((i) => (
               <Task
                 i={i}

@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { StudyGuide } from "./StudyGuide";
-import { dueLabel, studyRequirements } from "../services/study";
+import { skillTaskType, dueLabel, studyRequirements } from "../services/study";
 import { type Item, find, today } from "../models";
 import { save, set, start, toggle, useApp, toast } from "../stores";
 import { minutes, shift, capacity, onDay } from "../services/scheduler";
@@ -85,6 +85,15 @@ export function Task({
                 }
               >
                 {i.due} · {i.done ? "截止日" : dueLabel(i.due, now)}
+              </small>
+            )}
+            {i.type === skillTaskType && node && (
+              <small>
+                {node.status === "已掌握"
+                  ? "已点亮"
+                  : !i.done && !reason
+                    ? "完成后点亮"
+                    : "未点亮"}
               </small>
             )}
             {i.fixed && <small>固定</small>}

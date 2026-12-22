@@ -46,6 +46,7 @@ npm.cmd ci
 npm.cmd run dev
 npm.cmd run schema
 npm.cmd run lint
+node scripts/test-ignore.mjs
 npm.cmd test
 npm.cmd run build
 npm.cmd run e2e

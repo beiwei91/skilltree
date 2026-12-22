@@ -14,12 +14,13 @@ private/
 local-data/
 backups/
 exports/
+*.xls
 *.xlsx
 *.zip
 *.json
-!package.json
-!package-lock.json
-!tsconfig.json
+!/package.json
+!/package-lock.json
+!/tsconfig.json
 !public/plan.schema.json
 !public/plan.example.json
 

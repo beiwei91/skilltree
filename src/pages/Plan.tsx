@@ -17,6 +17,7 @@ import {
   minutes,
   parts,
 } from "../services/scheduler";
+import { SkillPicker } from "../components/SkillPicker";
 import { Task } from "../components/Tasks";
 import { backlogFor } from "../services/study";
 import { weekdays } from "./Home";
@@ -134,6 +135,13 @@ export function Plan() {
           </button>
         </div>
       </div>
+      <SkillPicker
+        date={date}
+        onAdded={() => {
+          m(0);
+          q("");
+        }}
+      />
       {preview && (
         <section className="card stack">
           <h2>调整预览</h2>

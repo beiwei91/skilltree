@@ -112,3 +112,53 @@ test("生成学习计划只在选定时间内安排任务", async ({ page: p }) 
   await button(p, "确认导入 1 项").click();
   await expect(p.getByText("已应用 1 项变化")).toBeVisible();
 });
+
+for (const mobile of [false, true]) {
+  test(
+    "自选技能并点亮 · " + (mobile ? "手机冒险" : "桌面专注"),
+    async ({ page: p }) => {
+      await p.goto("/");
+      await button(p, "AI 规划助手").click();
+      await button(p, "调整现有计划").click();
+      await button(p, "已有 AI 回复").click();
+      await preview(p, reply(...tree));
+      await button(p, "确认导入 3 项").click();
+      await expect(p.getByRole("status")).toContainText("已导入");
+      await button(p, "总览").click();
+      if (mobile) {
+        await p.setViewportSize({ width: 390, height: 844 });
+        await button(p, "专注模式").click();
+        await button(p, "学习计划").click();
+      }
+      await button(p, "从技能树选择").click();
+      const picker = p.getByLabel(/可学习节点/);
+      await expect(picker.locator("option")).toHaveCount(2);
+      await picker.selectOption("a");
+      await expect(
+        p.getByRole("button", { name: /加入 .*完成后点亮/ }),
+      ).toBeEnabled();
+      expect(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await p.getByRole("button", { name: /加入 .*完成后点亮/ }).click();
+      await expect(p.locator(".task").first()).toContainText("曝光入门");
+      await p.locator(".task .check").first().click();
+      await expect(p.locator(".task").first()).toContainText("已点亮");
+      await p.reload();
+      await button(p, "技能树").click();
+      if (mobile) {
+        await expect(button(p, "曝光入门 已掌握")).toBeVisible();
+        await expect(button(p, "快门与运动 可以学习")).toBeVisible();
+      } else {
+        await expect(
+          p.locator(".tile").filter({ hasText: "曝光入门" }),
+        ).toHaveAttribute("data-status", "已掌握");
+      }
+      await button(p, "总览").click();
+      await button(p, "从技能树选择").click();
+      await expect(picker.locator("option").last()).toContainText("快门与运动");
+    },
+  );
+}

@@ -67,3 +67,27 @@ export function studyGuide(d: Data, task: Item) {
     studied: records.reduce((sum, i) => sum + i.minutes, 0),
   };
 }
+
+export const skillTaskType = "技能学习";
+
+export function readySkill(d: Data, node: Item) {
+  return (
+    node.kind === "节点" &&
+    !node.deleted &&
+    !find(d, node.route)?.deleted &&
+    !paused(d, node) &&
+    !["已掌握", "已暂停"].includes(state(d, node)) &&
+    node.deps.every((id) => find(d, id)?.status === "已掌握")
+  );
+}
+
+export function availableSkills(d: Data) {
+  const planned = new Set(
+    active(d, "任务")
+      .filter((t) => !t.done && t.type === skillTaskType)
+      .map((t) => t.node),
+  );
+  return active(d, "节点").filter(
+    (n) => !planned.has(n.id) && readySkill(d, n),
+  );
+}
