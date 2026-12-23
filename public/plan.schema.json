@@ -24,6 +24,7 @@
           "kind": {
             "type": "string",
             "enum": [
+              "目标",
               "路线",
               "节点",
               "任务",
@@ -44,6 +45,18 @@
           },
           "tags": {
             "type": "string"
+          },
+          "goalId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[\\w-]{1,100}$"
+              },
+              {
+                "type": "string",
+                "const": ""
+              }
+            ]
           },
           "route": {
             "type": "string"

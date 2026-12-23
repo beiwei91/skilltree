@@ -58,16 +58,30 @@ const modes = {
 };
 const steps = ["描述需求", "获取建议", "查看变化", "完成"];
 export function Assistant() {
-  const { d, rev } = useApp();
+  const { d, rev, routeDraft, focusId } = useApp();
+  const scheduleRoute = active(d, "路线").find(
+    (i) => "schedule:" + i.id === focusId,
+  );
+  const selectedRoute = active(d, "路线").find((i) => i.id === focusId);
+  const selectedGoal = active(d, "目标").find((i) => i.id === focusId);
   const date = today(d.settings.zone);
-  const [options, setOptions] = useState(() => defaultsFor("create", date));
-  const [request, setRequest] = useState(""),
+  const [options, setOptions] = useState<Options>(() => ({
+    ...defaultsFor(
+      scheduleRoute ? "schedule" : selectedRoute ? "adjust" : "create",
+      date,
+    ),
+    route: scheduleRoute?.id || selectedRoute?.id || "",
+    goalMode: !!selectedGoal || focusId === "new-goal",
+    goalId: selectedGoal?.id,
+  }));
+  const [request, setRequest] = useState(routeDraft ?? ""),
     [raw, setRaw] = useState(""),
     [error, setError] = useState("");
   const [step, setStep] = useState(0),
     [busy, setBusy] = useState(false),
     [fallback, setFallback] = useState("");
   const [data, setData] = useState<PreviewData>();
+  const [choices, choose] = useState<{ text: string; excluded: string[] }>();
   const top = useRef<HTMLDivElement>(null);
   const mode = modes[options.intent],
     schedule = options.intent === "schedule",
@@ -91,11 +105,21 @@ export function Assistant() {
     setFallback("");
     setError("");
   }
-  function preview(text: string) {
+  function preview(text: string, excluded: string[] = []) {
     setError("");
     try {
-      const { rows, conflicts } = review(d, readReply(text), options);
-      setData(simulate(d, rows, rev, conflicts));
+      const packet = readReply(text);
+      if (excluded.length)
+        packet.items = packet.items.filter(
+          (i: { id: string }) => !excluded.includes(i.id),
+        );
+      const { rows, conflicts, summary } = review(d, packet, options);
+      setData({ ...simulate(d, rows, rev, conflicts), summary });
+      choose(
+        options.intent === "adjust" && options.route && !summary
+          ? { text, excluded }
+          : undefined,
+      );
       setStep(2);
     } catch (err) {
       setError(adviceError(err));
@@ -150,14 +174,18 @@ export function Assistant() {
   }
   const privacy =
     options.intent === "create"
-      ? "仅使用本次需求、日期、时区和格式说明，不附带现有计划。"
+      ? options.goalId
+        ? "包含本次需求、所选目标标识、日期、时区和格式说明。"
+        : "仅使用本次需求、日期、时区和格式说明，不附带现有计划。"
       : schedule
         ? options.route
           ? "包含所选路线的技能、任务摘要和每日剩余时间。"
           : "不限路线时包含全部路线、技能和任务摘要，以及每日剩余时间。"
-        : options.task
-          ? "仅附带所选任务的摘要及时间限制。"
-          : "包含学习目标、阶段、现有路线、技能、任务、项目、进度和时间限制。";
+        : options.route
+          ? "包含所选路线、技能目标、进度、任务摘要和时间限制。"
+          : options.task
+            ? "仅附带所选任务的摘要及时间限制。"
+            : "包含学习目标、阶段、现有路线、技能、任务、项目、进度和时间限制。";
   const invalid = schedule && !options.start;
   return (
     <div className="stack ai" ref={top}>
@@ -222,11 +250,70 @@ export function Assistant() {
         <section className="card stack ai-form">
           <div className="row between wrap">
             <h2>{mode.question}</h2>
-            <button className="plain" onClick={() => setRequest(mode.example)}>
+            <button
+              className="plain"
+              onClick={() =>
+                setRequest(
+                  adjust && options.route
+                    ? "保留已掌握的技能，减少重复练习，补充一个实践节点，调整前置关系。不要改变每天的学习时长。"
+                    : mode.example,
+                )
+              }
+            >
               <Sparkles />
               填入示例
             </button>
           </div>
+          {!schedule && !adjust && (
+            <label>
+              规划内容
+              <select
+                aria-label="规划内容"
+                value={
+                  options.goalMode
+                    ? options.goalId
+                      ? "g:" + options.goalId
+                      : "new"
+                    : "single"
+                }
+                onChange={(e) =>
+                  update({
+                    goalMode: e.target.value !== "single",
+                    goalId: e.target.value.startsWith("g:")
+                      ? e.target.value.slice(2)
+                      : undefined,
+                  })
+                }
+              >
+                <option value="single">一条学习路线</option>
+                <option value="new">新目标和多棵子技能树</option>
+                {active(d, "目标").map((g) => (
+                  <option key={g.id} value={"g:" + g.id}>
+                    为「{g.title}」新增子树
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {adjust && (
+            <label>
+              优化路线
+              <select
+                aria-label="优化路线"
+                value={options.route}
+                onChange={(e) =>
+                  update({ route: e.target.value, task: "", onlyNew: false })
+                }
+              >
+                <option value="">全部计划或指定任务</option>
+                {active(d, "路线").map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {schedule && (
             <div className="ai-period">
               <label>
@@ -273,6 +360,7 @@ export function Assistant() {
               <label>
                 修改范围
                 <select
+                  disabled={!!options.route}
                   value={options.task}
                   onChange={(e) =>
                     update({ task: e.target.value, onlyNew: false })
@@ -303,6 +391,11 @@ export function Assistant() {
               </label>
             </div>
           )}
+          {adjust && options.route && (
+            <p>
+              可以调整学习顺序、添加练习，或单独请求拆分、合并节点。已掌握的技能会保留。
+            </p>
+          )}
           <textarea
             aria-label="描述需求"
             rows={4}
@@ -311,7 +404,11 @@ export function Assistant() {
               setRequest(e.target.value);
               setFallback("");
             }}
-            placeholder={mode.example}
+            placeholder={
+              adjust && options.route
+                ? "哪里学起来不顺？例如，把入门节点拆成基础和实践两步。"
+                : mode.example
+            }
           />
           <small>
             <ShieldCheck />
@@ -319,9 +416,11 @@ export function Assistant() {
               ? "只新增所选日期内的任务" +
                 (end ? "，截至 " + end : "") +
                 "。已有任务保持不变。"
-              : adjust
-                ? "按原条目更新，未提及的内容保持不变。"
-                : "默认只新增路线和节点。创建后可单独安排每日任务。"}
+              : options.goalMode
+                ? "只新增目标或子树，已有路线和进度不变。"
+                : adjust
+                  ? "按原条目更新，未提及的内容保持不变。"
+                  : "默认只新增路线和节点。创建后可单独安排每日任务。"}
           </small>
           <div className="row wrap between">
             <button disabled={invalid} onClick={() => setStep(1)}>
@@ -457,15 +556,50 @@ export function Assistant() {
         </section>
       )}
       {step === 2 && data && (
-        <Preview
-          data={data}
-          rev={rev}
-          back={() => {
-            setStep(1);
-            setData(undefined);
-          }}
-          done={() => setStep(3)}
-        />
+        <>
+          {choices && (
+            <section className="card stack">
+              <h3>选择要采用的建议</h3>
+              <small>
+                每次选择都会重新检查依赖和时间，无法单独应用的建议需一起选择。
+              </small>
+              {readReply(choices.text).items.map(
+                (i: { id: string; kind: string; title?: string }) => (
+                  <label className="row" key={i.id}>
+                    <input
+                      type="checkbox"
+                      checked={!choices.excluded.includes(i.id)}
+                      onChange={(e) =>
+                        preview(
+                          choices.text,
+                          e.target.checked
+                            ? choices.excluded.filter((id) => id !== i.id)
+                            : [...choices.excluded, i.id],
+                        )
+                      }
+                    />
+                    {i.kind} ·{" "}
+                    {i.title || d.items.find((n) => n.id === i.id)?.title}
+                  </label>
+                ),
+              )}
+              {error && (
+                <p role="alert" className="danger">
+                  {error} 已保留上一次有效选择。
+                </p>
+              )}
+            </section>
+          )}
+          <Preview
+            data={data}
+            rev={rev}
+            back={() => {
+              setStep(1);
+              setData(undefined);
+            }}
+            done={() => setStep(3)}
+          />
+        </>
       )}
       {step === 3 && data && (
         <section className="card center stack">
@@ -477,6 +611,19 @@ export function Assistant() {
             需撤销时，请在设置中打开「历史版本与撤销」，恢复导入前的计划。
           </small>
           <div className="row wrap">
+            {options.goalMode && (
+              <button
+                onClick={() =>
+                  go(
+                    10,
+                    options.goalId ||
+                      data.rows.find((i) => i.kind === "目标")?.id,
+                  )
+                }
+              >
+                查看学习目标
+              </button>
+            )}
             <button onClick={() => reset(options.intent)}>继续规划</button>
             <button
               onClick={() =>

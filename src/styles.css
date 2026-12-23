@@ -692,31 +692,151 @@ label:not(.row, .button) {
   background: #12262f55;
   z-index: 15;
 }
+body:has(.shade) {
+  overflow: hidden;
+}
 .drawer {
   margin-left: auto;
-  height: 100%;
-  width: min(100%, 530px);
-  padding: 24px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  width: min(100%, 600px);
   background: var(--card);
-  overflow: auto;
   animation: enter 0.2s;
+  box-shadow: -12px 0 48px #0f243324;
+  --inset: clamp(16px, 4vw, 26px);
 }
 .drawer.wide {
   width: min(100%, 920px);
 }
-.drawer > *,
+.editor-head,
+.editor-actions {
+  padding: 14px var(--inset);
+}
+.editor-head {
+  border-bottom: 1px solid var(--line);
+}
+.editor-actions {
+  border-top: 1px solid var(--line);
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  justify-content: flex-end;
+}
+.editor-actions small {
+  order: -1;
+  margin-right: auto;
+}
+.editor-actions small:empty {
+  display: none;
+}
+.editor-actions .primary {
+  min-width: 112px;
+  order: 1;
+}
+.editor-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 16px;
+  padding: 20px var(--inset);
+  min-width: 0;
+}
+.editor-body > * + * {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.drawer form,
+.edit-group {
+  gap: 16px;
+}
+.drawer .duo {
+  align-items: end;
+  gap: 14px;
+}
+.drawer .duo > .row {
+  min-height: 42px;
+}
+.drawer label:not(.row) {
+  color: var(--text);
+  font-weight: 500;
+}
+.drawer :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-height: 42px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.drawer textarea {
+  resize: vertical;
+}
+.drawer label.row {
+  gap: 9px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.edit-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.edit-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.edit-group h3 svg,
+.edit-options svg {
+  color: var(--green);
+}
+.edit-options {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 0 14px;
+}
+.edit-options summary {
+  padding: 12px 0;
+  line-height: 1.6;
+  font-size: 13px;
+  font-weight: 600;
+}
+.edit-options summary svg {
+  display: inline;
+  vertical-align: middle;
+}
+.edit-options[open] {
+  padding-bottom: 14px;
+}
+.edit-options p {
+  margin: 0 0 8px;
+}
+.edit-options .choices {
+  padding: 0;
+}
+.edit-options .choices label {
+  min-height: 36px;
+}
+.edit-flags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 16px;
+}
+.edit-flags small {
+  grid-column: 1/-1;
+}
+.drawer .row .line {
+  min-width: 0;
+  white-space: normal;
+}
+.drawer .row .danger {
+  margin-left: auto;
+}
 .choices {
   margin-bottom: 18px;
 }
-.drawer form {
-  gap: 14px;
-}
-.drawer form > .row:last-child {
-  position: sticky;
-  bottom: -24px;
-  padding: 14px 0;
-  background: var(--card);
-  z-index: 2;
+.edit-options .choices {
+  margin-bottom: 0;
 }
 .choices {
   max-height: 330px;
@@ -851,10 +971,13 @@ article ul {
   background: var(--green);
 }
 .calendar {
+  gap: 6px;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .day {
+  min-width: 0;
+  border-radius: 8px;
   border: 1px solid var(--line);
   min-height: 110px;
   padding: 4px;
@@ -1058,8 +1181,27 @@ article ul {
     display: flex;
   }
   .task-main {
-    gap: 8px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 6px;
   }
+  .task-main > .grow {
+    display: contents;
+  }
+  .task-main .meta {
+    grid-row: 2;
+    grid-column: 2/-1;
+  }
+  .task-main .title {
+    justify-content: flex-start;
+  }
+  .task-main > button.plain {
+    min-width: 28px;
+  }
+  .task-main > .check {
+    grid-column: 1;
+  }
+
   .task .study-guide {
     margin-left: 0;
     padding: 12px;
@@ -1077,11 +1219,36 @@ article ul {
   .task .plain {
     padding: 0;
   }
-  .drawer {
-    padding: 18px;
+  .editor-head,
+  .editor-actions {
+    padding-block-start: 10px;
   }
-  .drawer form > .row:last-child {
-    bottom: -18px;
+  .editor-head {
+    padding-bottom: 10px;
+  }
+  .editor-body {
+    padding-block: 16px;
+  }
+  .drawer .duo {
+    gap: 12px;
+  }
+  .drawer .duo > .row {
+    min-height: 32px;
+  }
+  .drawer label.row {
+    min-height: 32px;
+  }
+  .drawer input,
+  .drawer textarea,
+  .drawer select {
+    font-size: 16px;
+  }
+  .editor-actions .primary {
+    flex: 1;
+    min-width: 88px;
+  }
+  .editor-actions small:not(:empty) {
+    flex-basis: 100%;
   }
   .calendar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1106,5 +1273,104 @@ article ul {
   }
   .toolbar input {
     max-width: 100%;
+  }
+}
+
+.plan-navigation .plan-range,
+.plan-navigation .plan-date {
+  gap: 6px;
+}
+.plan-navigation .plan-range {
+  padding: 3px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.plan-range button {
+  border: none;
+}
+.plan-navigation .grow {
+  flex: 1 1 175px;
+}
+.plan-date button {
+  flex: none;
+  padding-inline: 10px;
+}
+.toolbar .day-budget {
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--muted);
+}
+.day .mini {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.tile .symbol {
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tile .grow small {
+  font-size: 11px;
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.tile b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (max-width: 600px) {
+  .plan-navigation .plan-date {
+    width: 100%;
+  }
+  .plan-navigation .plan-date input {
+    flex: 1 1 130px;
+    width: 0;
+    padding-inline: 3px;
+  }
+  .plan-date button {
+    padding-inline: 6px;
+  }
+  .plan-range {
+    width: 100%;
+  }
+  .plan-range button {
+    flex: 1;
+  }
+  .toolbar .day-budget {
+    flex-basis: 100%;
+  }
+}
+.edit-tip {
+  background: var(--mint);
+  color: var(--green);
+  border-radius: 9px;
+  padding: 10px 12px;
+  line-height: 1.7;
+}
+.edit-flags label:has(:disabled) {
+  color: var(--muted);
+}
+.route-entry .line {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.route-entry > button:last-child {
+  flex: none;
+}
+.toast {
+  pointer-events: none;
+}
+@media (min-width: 801px) and (max-width: 1200px) {
+  .app .logo {
+    font-size: 18px;
+    white-space: nowrap;
+    gap: 6px;
+    padding-left: 0;
+  }
+  .app .logo img {
+    width: 29px;
   }
 }

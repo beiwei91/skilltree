@@ -202,47 +202,56 @@ export function Plan() {
         </section>
       )}
       <section className="card stack">
-        <div className="row wrap toolbar">
-          {["日", "周", "月"].map((v, i) => (
-            <button
-              key={v}
-              className={i === mode ? "soft" : ""}
-              onClick={() => m(i)}
-            >
-              {v}
+        <div className="row wrap plan-navigation">
+          <div className="row plan-range">
+            {["日", "周", "月"].map((v, i) => (
+              <button
+                key={v}
+                className={i === mode ? "soft" : ""}
+                onClick={() => m(i)}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="row plan-date">
+            <button aria-label="上一时段" onClick={() => move(-1)}>
+              <ChevronLeft />
             </button>
-          ))}
-          <button onClick={() => move(-1)}>
-            <ChevronLeft />
-          </button>
+            <input
+              type="date"
+              aria-label="查看日期"
+              value={date}
+              onChange={(e) => e.target.value && pick(e.target.value)}
+            />
+            <button aria-label="下一时段" onClick={() => move(1)}>
+              <ChevronRight />
+            </button>
+            <button onClick={() => pick(now)}>今天</button>
+          </div>
           <input
-            type="date"
-            value={date}
-            onChange={(e) => e.target.value && pick(e.target.value)}
-          />
-          <button onClick={() => move(1)}>
-            <ChevronRight />
-          </button>
-          <button onClick={() => pick(now)}>今天</button>
-          <input
+            className="grow"
             placeholder="搜索全部任务"
             value={query}
             onChange={(e) => q(e.target.value)}
           />
         </div>
         <div className="row wrap toolbar">
-          <small>当天可用的学习时间（分钟）</small>
-          <input
-            key={date + capacity(d, date)}
-            type="number"
-            defaultValue={capacity(d, date)}
-            onBlur={(e) => {
-              const n = +e.target.value;
-              change((d) => {
-                d.settings.overrides[date] = n;
-              });
-            }}
-          />
+          <label className="row wrap day-budget">
+            当天可用时间（分钟）
+            <input
+              min={0}
+              key={date + capacity(d, date)}
+              type="number"
+              defaultValue={capacity(d, date)}
+              onBlur={(e) => {
+                const n = +e.target.value;
+                change((d) => {
+                  d.settings.overrides[date] = n;
+                });
+              }}
+            />
+          </label>
           <button
             onClick={() =>
               change((d) => {
@@ -346,7 +355,7 @@ export function Plan() {
       <section className="card">
         <h2>学习路线</h2>
         {active(d, "路线").map((i) => (
-          <div key={i.id} className="row">
+          <div key={i.id} className="row route-entry">
             <button className="line" onClick={() => set({ edit: i })}>
               {i.title}
             </button>

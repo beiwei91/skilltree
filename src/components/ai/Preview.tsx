@@ -5,6 +5,7 @@ import { dayChanges, total, fieldNames } from "../../services/advice";
 import { TreeCompare } from "./TreeCompare";
 
 export type PreviewData = {
+  summary?: string;
   before: Data;
   after: Data;
   rows: Item[];
@@ -33,7 +34,7 @@ function value(d: Data, i: Item, key: keyof Item) {
   const v = i[key];
   if (typeof v === "boolean") return v ? "是" : "否";
   if (!v && v !== 0) return "未设置";
-  if (["node", "route", "project", "task"].includes(key))
+  if (["goalId", "node", "route", "project", "task"].includes(key))
     return find(d, String(v))?.title || "未关联";
   if (key === "deps")
     return i.deps.map((id) => find(d, id)?.title).join("、") || "无";
@@ -143,6 +144,7 @@ export function Preview({
           ))}
         </div>
       )}
+      {data.summary && <p className="edit-tip">{data.summary}</p>}
       <TreeCompare before={before} after={after} rows={rows} />
       <div className="ai-block">
         <h3>

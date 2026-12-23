@@ -27,7 +27,7 @@ export function Settings() {
       !confirm(
         full
           ? "将用这份备份替换当前全部数据，包括笔记、学习记录和计时进度。确定恢复吗？"
-          : "只还原学习计划和项目。笔记、学习记录、伙伴和计时进度会保留。确定恢复吗？",
+          : "还原目标、技能树、学习计划和项目。笔记、学习记录、伙伴和计时进度会保留。确定恢复吗？",
       )
     )
       return;
@@ -247,6 +247,7 @@ export function Settings() {
                   change((d) => {
                     const t = find(d, i.id)!;
                     t.deleted = false;
+                    if (t.goalId && find(d, t.goalId)?.deleted) t.goalId = "";
                     t.deps = t.deps.filter((id) => !find(d, id)?.deleted);
                     if (t.kind === "路线")
                       d.items

@@ -25,7 +25,8 @@ import {
   BookOpen,
 } from "lucide-react";
 import { active, state, find, type Item, type Data } from "../models";
-import { set, useApp, change, save, add } from "../stores";
+import { Sparkles } from "lucide-react";
+import { go, set, useApp, change, save, add } from "../stores";
 type Skill = Node<{ i: Item; status: string; branch: boolean }, "skill">;
 function Tile({ data: { i, status, branch } }: NodeProps<Skill>) {
   return (
@@ -120,7 +121,12 @@ function layout(d: Data, route: string, category: string, auto = false) {
 function Canvas() {
   const { d, focusId } = useApp(),
     routes = active(d, "路线");
-  const [rid, r] = useState(find(d, focusId)?.route || routes[0]?.id || ""),
+  const [rid, r] = useState(
+      routes.find((i) => i.id === focusId)?.id ||
+        find(d, focusId)?.route ||
+        routes[0]?.id ||
+        "",
+    ),
     [category, c] = useState(""),
     [q, search] = useState(""),
     [list, l] = useState(innerWidth < 650);
@@ -235,6 +241,22 @@ function Canvas() {
           </>
         )}
       </div>
+      {route && (
+        <div className="row wrap between tree-context">
+          <button className="plain" onClick={() => go(10, route.goalId)}>
+            {find(d, route.goalId || "")?.title || "独立路线 · 管理目标"}
+          </button>
+          {route.deps.length > 0 && (
+            <small>
+              前置路线 · {route.deps.map((id) => find(d, id)?.title).join("、")}
+            </small>
+          )}
+          <button onClick={() => go(8, key)}>
+            <Sparkles />
+            AI 优化路线
+          </button>
+        </div>
+      )}
       {route?.description && <small>{route.description}</small>}
       {(q || list) && (
         <section className="card">

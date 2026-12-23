@@ -1,5 +1,17 @@
 import { useState, useEffect, useRef } from "react";
-import { Copy, Trash2, X, Play, Plus, Save, Download } from "lucide-react";
+import {
+  Copy,
+  Trash2,
+  X,
+  Play,
+  Plus,
+  Save,
+  Download,
+  CalendarDays,
+  BookOpen,
+  Network,
+  SlidersHorizontal,
+} from "lucide-react";
 import Markdown from "react-markdown";
 import highlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
@@ -14,7 +26,8 @@ import {
   type Item,
   type Kind,
 } from "../models";
-import { useApp, save, change, start, set, add, get } from "../stores";
+import { useApp, save, change, start, set, add, get, put } from "../stores";
+import { Reshape } from "./Reshape";
 import { CheckBox } from "./Tasks";
 import { download } from "../services/files";
 export function Editor({ initial }: { initial: Item }) {
@@ -31,27 +44,54 @@ export function Editor({ initial }: { initial: Item }) {
     resource = k === "资料",
     route = k === "路线",
     milestone = k === "里程碑";
+  const planning = task || node || route;
+  const candidates =
+    node || task || (route && v.goalId)
+      ? active(d, k).filter(
+          (i) =>
+            i.id !== v.id &&
+            (!route || i.goalId === v.goalId) &&
+            (!node || i.route === v.route),
+        )
+      : [];
   const ref = useRef(initial.version);
   function patch(p: Partial<Item>) {
     update((old) => ({ ...old, ...p }));
     m("");
   }
-  function field(key: keyof Item, label: string, type = "text") {
+  function field(
+    key: keyof Item,
+    label: string,
+    type = "text",
+    placeholder?: string,
+  ) {
     return (
       <label key={key}>
         {label}
         {type === "area" ? (
           <textarea
-            rows={key === "details" ? 7 : 3}
-            value={String(v[key])}
+            placeholder={placeholder}
+            rows={key === "details" && !node ? 7 : 3}
+            value={String(v[key] ?? "")}
             onChange={(e) => patch({ [key]: e.target.value })}
           />
         ) : (
           <input
             aria-label={label}
+            placeholder={placeholder}
+            min={
+              key === "minutes"
+                ? task || record
+                  ? 1
+                  : 0
+                : key === "progress"
+                  ? 0
+                  : undefined
+            }
+            max={key === "progress" ? 100 : undefined}
             required={key === "title" || key === "date"}
             type={type}
-            value={String(v[key])}
+            value={String(v[key] ?? "")}
             list={key === "category" ? "categories" : undefined}
             onChange={(e) =>
               patch({
@@ -72,6 +112,7 @@ export function Editor({ initial }: { initial: Item }) {
       <label className="row">
         <input
           type="checkbox"
+          disabled={key === "roll" && v.fixed}
           checked={!!v[key]}
           onChange={(e) => patch({ [key]: e.target.checked })}
         />
@@ -84,13 +125,17 @@ export function Editor({ initial }: { initial: Item }) {
       <label>
         {label}
         <select
+          aria-label={label}
           required={node && key === "route"}
-          value={String(v[key])}
+          value={String(v[key] ?? "")}
           onChange={(e) => {
             const value = e.target.value;
             patch({
               [key]: key === "priority" ? Number(value) : value,
-              ...(key === "route" ? { deps: [], node: "" } : {}),
+              ...(key === "goalId" ? { deps: [] } : {}),
+              ...(key === "route"
+                ? { ...(node ? { deps: [] } : {}), node: "" }
+                : {}),
               ...(key === "node" && value
                 ? { route: find(d, value)?.route }
                 : {}),
@@ -103,12 +148,14 @@ export function Editor({ initial }: { initial: Item }) {
             });
           }}
         >
-          {["node", "project", "task", "route"].includes(key) && (
-            <option value="">未关联</option>
+          {["goalId", "node", "project", "task", "route"].includes(key) && (
+            <option value="">{node ? "请选择学习路线" : "未关联"}</option>
           )}
           {options.map((i) =>
             typeof i === "string" ? (
-              <option key={i}>{i}</option>
+              <option key={i} value={i}>
+                {key === "priority" ? ["低", "中", "高"][Number(i) - 1] : i}
+              </option>
             ) : (
               <option key={i.id} value={i.id}>
                 {i.title}
@@ -120,6 +167,30 @@ export function Editor({ initial }: { initial: Item }) {
     );
   }
   async function persist() {
+    if (
+      route &&
+      existing &&
+      (existing.goalId || "") !== (v.goalId || "") &&
+      (existing.deps.length ||
+        active(d, "路线").some((r) => r.deps.includes(v.id)))
+    ) {
+      if (
+        !confirm(
+          "更换目标会解除原有的路线前置关系。技能、任务和记录保留。确认继续？",
+        )
+      )
+        return false;
+      return change((x) => {
+        if (get().d !== d || existing.version !== ref.current)
+          throw Error("数据已变化，请重新打开。");
+        for (const r of active(x, "路线"))
+          r.deps = r.deps.filter((id) => id !== v.id);
+        put(x, {
+          ...v,
+          deps: v.deps.filter((id) => find(x, id)?.goalId === v.goalId),
+        });
+      }, "路线调整前");
+    }
     const ok = await save({ ...v, version: ref.current });
     if (ok) {
       ref.current = find(get().d, v.id)!.version;
@@ -217,9 +288,21 @@ export function Editor({ initial }: { initial: Item }) {
         if (e.target === e.currentTarget) close();
       }}
     >
-      <aside className={"drawer " + (note ? "wide" : "")} role="dialog">
-        <div className="row between">
-          <h2>
+      <aside
+        className={"drawer " + (note ? "wide" : "")}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="editor-title"
+      >
+        <div className="row between editor-head">
+          <h2 id="editor-title">
+            {task ? (
+              <CalendarDays />
+            ) : node ? (
+              <Network />
+            ) : route ? (
+              <BookOpen />
+            ) : null}
             {existing ? "编辑" : "新建"}
             {k}
           </h2>
@@ -227,128 +310,206 @@ export function Editor({ initial }: { initial: Item }) {
             <X />
           </button>
         </div>
-        <form
-          className="stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await persist()) set({ edit: undefined });
-          }}
-        >
-          {field("title", record ? "学习总结" : "名称")}
-          <datalist id="categories">
-            {[
-              ...new Set([
-                ...d.settings.categories.split(/[,，]/),
-                ...d.items.map((i) => i.category),
-              ]),
-            ].map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
-          {!note &&
-            !record &&
-            field("description", task ? "实践步骤与完成标准" : "简介", "area")}
-          {note && (
-            <div className="duo">
-              <textarea
-                placeholder="输入 Markdown…"
-                rows={16}
-                value={v.details}
-                onChange={(e) => patch({ details: e.target.value })}
-              />
-              <article>
-                <Markdown
-                  skipHtml
-                  rehypePlugins={[highlight]}
-                  disallowedElements={["img"]}
-                >
-                  {v.details}
-                </Markdown>
-              </article>
-            </div>
-          )}
-          {(node || project || task || route) && field("goal", "学习目标")}
-          <div className="duo">
-            {!record && !milestone && field("category", "分类")}
-            {!record &&
-              !milestone &&
-              field("tags", project ? "技术栈" : "标签")}
-            {(node || task) && select("route", "学习路线", active(d, "路线"))}
-            {node && field("stage", "学习阶段")}
-            {node && field("difficulty", "难度")}
-            {node && field("icon", "自定义图标（字符）")}
-            {(task || node || route) &&
-              select("priority", "优先级（3 最高）", ["1", "2", "3"])}
-            {(task || note || resource || record) &&
-              select(
-                "node",
-                "技能节点",
-                active(d, "节点").filter(
-                  (i) => !task || !v.route || i.route === v.route,
-                ),
-              )}
-            {!project && !route && select("project", "项目", active(d, "项目"))}
-            {(task || record || note) &&
-              select(
-                "task",
-                task ? "父任务" : "任务",
-                active(d, "任务").filter(
-                  (i) => i.id !== v.id && (!task || !i.task),
-                ),
-              )}
-            {(task || record || node) &&
-              field("minutes", record ? "实际分钟" : "预计分钟", "number")}
-            {(task || milestone) &&
+        <div className="editor-body">
+          <form
+            id="item-editor"
+            className="stack"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await persist()) set({ edit: undefined });
+            }}
+          >
+            {planning && !existing && (
+              <small className="edit-tip">
+                {node
+                  ? "先给技能起个名字，确认所属路线。前置节点和学习内容可以稍后补充。"
+                  : task
+                    ? "填写任务名称，确认日期和时长即可保存。独立练习可以不选路线。"
+                    : "填写路线名称即可保存。之后可以在技能树中添加节点。"}
+              </small>
+            )}
+            {field(
+              "title",
+              record ? "学习总结" : "名称",
+              "text",
+              task
+                ? "例如：完成一次拍摄练习"
+                : node
+                  ? "例如：掌握快门速度"
+                  : route
+                    ? "例如：摄影入门"
+                    : undefined,
+            )}
+            {planning && (
+              <>
+                <div className="duo">
+                  {route && select("goalId", "所属目标", active(d, "目标"))}
+                  {node && select("route", "学习路线", active(d, "路线"))}
+                  {task && field("date", "日期", "date")}
+                  {(task || node) && field("minutes", "预计分钟", "number")}
+                  {route && field("start", "开始日期", "date")}
+                  {route && field("due", "截止日期", "date")}
+                </div>
+                {task && initial.parts.length > 1 && (
+                  <small>
+                    这项任务已有时间安排。修改日期或时长后，将改为在所选日期完成整项任务。
+                  </small>
+                )}
+                {task && (
+                  <div className="duo">
+                    {select("route", "学习路线", active(d, "路线"))}
+                    {select(
+                      "node",
+                      "技能节点",
+                      active(d, "节点").filter(
+                        (i) => !v.route || i.route === v.route,
+                      ),
+                    )}
+                  </div>
+                )}
+                {node &&
+                  existing &&
+                  v.route !== initial.route &&
+                  initial.deps.length > 0 && (
+                    <small>更换路线会移除原来的前置节点，请重新选择。</small>
+                  )}
+                <section className="edit-group">
+                  <h3>
+                    <BookOpen />
+                    学习内容
+                  </h3>
+                  {field(
+                    "goal",
+                    "学习目标",
+                    "text",
+                    task
+                      ? "希望通过这次练习学会什么？"
+                      : "学完后，你希望能独立完成什么？",
+                  )}
+                  {task
+                    ? field(
+                        "description",
+                        "实践步骤与完成标准",
+                        "area",
+                        v.node
+                          ? "留空时，学习指引会显示关联技能的详细内容"
+                          : "写下练习步骤，以及怎样算完成",
+                      )
+                    : field(
+                        "description",
+                        "简介",
+                        "area",
+                        "简要说明要学的内容",
+                      )}
+                  {node &&
+                    field(
+                      "details",
+                      "详细学习内容",
+                      "area",
+                      "在这里写练习步骤，关联任务可以直接使用",
+                    )}
+                </section>
+              </>
+            )}
+            <datalist id="categories">
+              {[
+                ...new Set([
+                  ...d.settings.categories.split(/[,，]/),
+                  ...d.items.map((i) => i.category),
+                ]),
+              ].map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+            {!planning &&
+              !note &&
+              !record &&
+              field("description", "简介", "area")}
+            {note && (
+              <div className="duo">
+                <textarea
+                  placeholder="输入 Markdown…"
+                  rows={16}
+                  value={v.details}
+                  onChange={(e) => patch({ details: e.target.value })}
+                />
+                <article>
+                  <Markdown
+                    skipHtml
+                    rehypePlugins={[highlight]}
+                    disallowedElements={["img"]}
+                  >
+                    {v.details}
+                  </Markdown>
+                </article>
+              </div>
+            )}
+            {project && field("goal", "学习目标")}
+            {!planning && (
+              <div className="duo">
+                {!record && !milestone && field("category", "分类")}
+                {!record &&
+                  !milestone &&
+                  field("tags", project ? "技术栈" : "标签")}
+                {(note || resource || record) &&
+                  select("node", "技能节点", active(d, "节点"))}
+                {!project && select("project", "项目", active(d, "项目"))}
+                {(record || note) && select("task", "任务", active(d, "任务"))}
+                {record && field("minutes", "实际分钟", "number")}
+                {milestone && field("weight", "进度权重", "number")}
+                {record && field("date", "日期", "date")}
+                {project && field("start", "开始日期", "date")}
+                {(project || milestone) && field("due", "截止日期", "date")}
+                {resource && field("progress", "进度 %", "number")}
+                {milestone && field("reward", "解锁装饰名称")}
+                {resource &&
+                  select("type", "类型", [
+                    "网页",
+                    "GitHub",
+                    "在线课程",
+                    "视频",
+                    "技术文档",
+                    "书籍",
+                    "本地文件",
+                  ])}
+                {resource && field("rating", "评价")}
+              </div>
+            )}
+            {(project || resource) &&
               field(
-                "weight",
-                "进度权重（数字越大，对项目进度的影响越大）",
-                "number",
+                "url",
+                project ? "GitHub 仓库地址" : "网址（可留空）",
+                "url",
               )}
-            {(task || record) && field("date", "日期", "date")}
-            {(node || route || project) && field("start", "开始日期", "date")}
-            {(node || task || project || milestone || route) &&
-              field("due", "截止日期", "date")}
-            {node &&
-              select(
-                "status",
-                "学习状态（掌握所有前置技能后解锁）",
-                statuses.filter((s) => s !== "锁定"),
-              )}
-            {(node || resource) &&
-              field("progress", node ? "掌握程度 %" : "进度 %", "number")}
-            {(node || milestone) && field("reward", "解锁装饰名称")}
-            {resource &&
-              select("type", "类型", [
-                "网页",
-                "GitHub",
-                "在线课程",
-                "视频",
-                "技术文档",
-                "书籍",
-                "本地文件",
-              ])}
-            {resource && field("rating", "评价")}
-          </div>
-          {(project || resource) &&
-            field("url", project ? "GitHub 仓库地址" : "网址（可留空）", "url")}
-          {resource && v.url && existing?.url === v.url && (
-            <a href={existing.url} target="_blank" rel="noreferrer">
-              打开资料
-            </a>
-          )}
-          {(project || node) &&
-            field("details", project ? "版本记录" : "详细学习内容", "area")}
-          {(node || task) && (
-            <details>
-              <summary>
-                前置{k} · {v.deps.length} 项
-              </summary>
-              <div className="choices">
-                {active(d, k)
-                  .filter(
-                    (i) => i.id !== v.id && (!node || i.route === v.route),
-                  )
-                  .map((i) => (
+            {resource && v.url && existing?.url === v.url && (
+              <a href={existing.url} target="_blank" rel="noreferrer">
+                打开资料
+              </a>
+            )}
+            {project && field("details", "版本记录", "area")}
+            {existing && node && (
+              <Reshape
+                node={initial}
+                dirty={JSON.stringify(initial) !== JSON.stringify(v)}
+              />
+            )}
+            {(node || task || (route && !!v.goalId)) && (
+              <details className="edit-options">
+                <summary>
+                  前置{k} · 已选 {v.deps.length} 项
+                </summary>
+                <p>
+                  {route
+                    ? "选中的子树全部学完后，才能解锁这条路线。"
+                    : node
+                      ? "选中的技能都掌握后，才会解锁这个节点。"
+                      : "先完成选中的任务，才能勾选当前任务。"}
+                </p>
+                {!candidates.length && (
+                  <small>暂无其他{k}可选，可直接保存。</small>
+                )}
+                <div className="choices">
+                  {candidates.map((i) => (
                     <label key={i.id} className="row">
                       <input
                         type="checkbox"
@@ -364,88 +525,154 @@ export function Editor({ initial }: { initial: Item }) {
                       {i.title}
                     </label>
                   ))}
+                </div>
+              </details>
+            )}
+            {planning && (
+              <section className="edit-group">
+                <h3>
+                  <CalendarDays />
+                  {node ? "进度与时间" : "时间安排"}
+                </h3>
+                {node && (
+                  <div className="duo">
+                    {select(
+                      "status",
+                      "学习状态",
+                      statuses.filter((s) => s !== "锁定"),
+                    )}
+                    {field("progress", "掌握程度 %", "number")}
+                  </div>
+                )}
+                <div className="duo">
+                  {node && field("start", "开始日期", "date")}
+                  {!route && field("due", "截止日期", "date")}
+                  {select("priority", "优先级", ["1", "2", "3"])}
+                  {route && check("paused", "暂停路线")}
+                </div>
+                {node && check("skip", "跳过前置条件，提前解锁")}
+                {task && (
+                  <div className="edit-flags">
+                    {check("done", "已完成")}
+                    {check("fixed", "固定日期")}
+                    {check("split", "允许分几天完成")}
+                    {check("roll", "重新规划时允许调整日期")}
+                    {v.fixed && (
+                      <small>已固定日期，重新规划时不会移动这项任务。</small>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
+            {planning && (
+              <details className="edit-options">
+                <summary>
+                  <SlidersHorizontal /> 更多设置 · 分类、标签
+                  {!route && "与关联项目"}
+                </summary>
+                <div className="duo">
+                  {field("category", "分类")}
+                  {field("tags", "标签")}
+                  {!route && select("project", "项目", active(d, "项目"))}
+                  {task &&
+                    select(
+                      "task",
+                      "父任务",
+                      active(d, "任务").filter((i) => i.id !== v.id && !i.task),
+                    )}
+                  {task && field("weight", "进度权重", "number")}
+                  {task && (
+                    <small>
+                      权重越大，完成这项任务后，项目进度增加得越多。
+                    </small>
+                  )}
+                  {node && field("stage", "学习阶段")}
+                  {node && field("difficulty", "难度")}
+                  {node && field("icon", "自定义图标（字符）")}
+                  {node && field("reward", "解锁装饰名称")}
+                </div>
+              </details>
+            )}
+            {(resource || milestone) && (
+              <div className="row wrap">
+                {resource && check("favorite", "收藏")}
+                {resource && check("archive", "归档")}
+                {check("done", "已完成")}
               </div>
-            </details>
+            )}
+            {existing && (task || node || project) && (
+              <small>
+                {node && state(d, v) + " · "}实际 {actual(d, v)} 分钟{" "}
+                {v.finished && " · 完成于 " + v.finished}
+              </small>
+            )}
+          </form>
+          {existing && (
+            <>
+              <div className="row wrap">
+                {(node || task || project) && (
+                  <button onClick={() => start(existing)}>
+                    <Play />
+                    专注
+                  </button>
+                )}
+                {node && (
+                  <button
+                    onClick={() =>
+                      set({
+                        edit: item("节点", v.title + " 副本", {
+                          ...v,
+                          ...pickNew(),
+                          title: v.title + " 副本",
+                          status: "可以学习",
+                          progress: 0,
+                          finished: "",
+                          start: "",
+                          x: null,
+                          y: null,
+                        }),
+                      })
+                    }
+                  >
+                    <Copy />
+                    复制
+                  </button>
+                )}
+                <button className="danger" onClick={remove}>
+                  <Trash2 />
+                  删除
+                </button>
+              </div>
+              {(node || project || task) && (
+                <div className="stack">
+                  {project && linked("里程碑")}
+                  {(!task || !v.task) && linked("任务")}
+                  {linked("笔记")}
+                  {linked("资料")}
+                </div>
+              )}
+            </>
           )}
-          <div className="row wrap">
-            {node && check("skip", "跳过前置知识")}
-            {task && check("fixed", "固定日期")}
-            {task && check("split", "允许分几天完成")}
-            {task && check("roll", "重新规划时允许调整日期")}
-            {route && check("paused", "暂停路线")}
-            {resource && check("favorite", "收藏")}
-            {resource && check("archive", "归档")}
-            {(task || milestone || resource) && check("done", "已完成")}
-          </div>
-          {(task || node || project) && (
-            <small>
-              {node && state(d, v) + " · "}实际 {actual(d, v)} 分钟{" "}
-              {v.finished && " · 完成于 " + v.finished}
-            </small>
-          )}
-          <div className="row wrap">
-            <button className="primary" type="submit">
-              <Save />
-              保存
+        </div>
+        <div className="row wrap editor-actions">
+          <button type="button" onClick={close}>
+            {note ? "关闭笔记" : "取消"}
+          </button>
+          <button className="primary" form="item-editor" type="submit">
+            <Save />
+            保存
+          </button>
+          {note && (
+            <button
+              type="button"
+              onClick={() => download(v.title + ".md", v.details)}
+            >
+              <Download />
+              导出
             </button>
-            {note && (
-              <button
-                type="button"
-                onClick={() => download(v.title + ".md", v.details)}
-              >
-                <Download />
-                导出
-              </button>
-            )}
-            <small>{msg}</small>
-          </div>
-        </form>
-        {existing && (
-          <>
-            <div className="row wrap">
-              {(node || task || project) && (
-                <button onClick={() => start(existing)}>
-                  <Play />
-                  专注
-                </button>
-              )}
-              {node && (
-                <button
-                  onClick={() =>
-                    set({
-                      edit: item("节点", v.title + " 副本", {
-                        ...v,
-                        ...pickNew(),
-                        title: v.title + " 副本",
-                        status: "可以学习",
-                        progress: 0,
-                        finished: "",
-                        start: "",
-                        x: null,
-                        y: null,
-                      }),
-                    })
-                  }
-                >
-                  <Copy />
-                  复制
-                </button>
-              )}
-              <button className="danger" onClick={remove}>
-                <Trash2 />
-                删除
-              </button>
-            </div>
-            {(node || project || task) && (
-              <div className="stack">
-                {project && linked("里程碑")}
-                {(!task || !v.task) && linked("任务")}
-                {linked("笔记")}
-                {linked("资料")}
-              </div>
-            )}
-          </>
-        )}
+          )}
+          <small>{msg}</small>
+        </div>
       </aside>
     </div>
   );

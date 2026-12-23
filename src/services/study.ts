@@ -1,5 +1,12 @@
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { active, find, state, type Data, type Item } from "../models";
+import {
+  active,
+  find,
+  pendingRoutes,
+  state,
+  type Data,
+  type Item,
+} from "../models";
 import { parts, paused } from "./scheduler";
 
 // 拆分任务只有最后一段也过去了才需要顺延；不修改原计划。
@@ -26,7 +33,7 @@ export function studyRequirements(d: Data, task: Item) {
     .filter((i): i is Item => !!i && !i.deleted && !i.done);
   const prerequisites =
     status === "锁定" && node
-      ? node.deps
+      ? [...pendingRoutes(d, find(d, node.route)), ...node.deps]
           .map((id) => find(d, id))
           .filter((i): i is Item => !!i && !i.deleted && i.status !== "已掌握")
       : [];
@@ -77,6 +84,7 @@ export function readySkill(d: Data, node: Item) {
     !find(d, node.route)?.deleted &&
     !paused(d, node) &&
     !["已掌握", "已暂停"].includes(state(d, node)) &&
+    !pendingRoutes(d, find(d, node.route)).length &&
     node.deps.every((id) => find(d, id)?.status === "已掌握")
   );
 }

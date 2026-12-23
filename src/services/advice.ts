@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { active, find, state, today, type Data, type Item } from "../models";
-import { inspectPlan, schema } from "./plan";
+import { operation, reshape, reshapeSummary } from "./reshape";
+import { inspectPlan, schema, plan } from "./plan";
 import { capacity, parts, paused, shift } from "./scheduler";
 
 export type Intent = "create" | "schedule" | "adjust";
@@ -11,6 +12,8 @@ export type Options = {
   days: number;
   task: string;
   onlyNew: boolean;
+  goalMode?: boolean;
+  goalId?: string;
 };
 export const defaultsFor = (intent: Intent, date: string): Options => ({
   intent,
@@ -41,6 +44,8 @@ export const fieldNames: Record<string, string> = {
   description: "说明",
   category: "分类",
   tags: "标签",
+  goalId: "所属目标",
+  deleted: "移入回收站",
   route: "路线",
   stage: "阶段",
   node: "关联技能",
@@ -131,10 +136,90 @@ export function dayChanges(before: Data, after: Data, changed: Set<string>) {
 }
 
 export function review(d: Data, input: unknown, opts: Options) {
+  const scoped = opts.intent === "adjust" && !!opts.route;
+  if (scoped && !active(d, "路线").some((r) => r.id === opts.route))
+    throw Error("所选路线已变化。");
+  if (
+    scoped &&
+    !opts.onlyNew &&
+    typeof input === "object" &&
+    input &&
+    "action" in input
+  ) {
+    const op = operation.parse(input);
+    const rows = reshape(d, opts.route, op);
+    if (
+      rows.some((n) => n.kind === "节点" && find(d, n.id)?.status === "已掌握")
+    )
+      throw Error("不可调整已掌握技能，请改为手动操作。");
+    return { rows, conflicts: [], summary: reshapeSummary(rows) };
+  }
+  const packet = plan.parse(input);
+  let progressConflict = false;
+  for (const p of packet.items) {
+    const old = find(d, p.id);
+    if (old?.status === "已掌握" && old.kind === "节点")
+      throw Error("请保留已掌握的技能。");
+    if (
+      (p.status !== undefined && p.status !== (old?.status ?? "可以学习")) ||
+      (p.progress !== undefined && p.progress !== (old?.progress ?? 0)) ||
+      (p.done !== undefined && p.done !== (old?.done ?? false))
+    ) {
+      if (scoped) throw Error("AI 不能代替你更新学习进度。");
+      progressConflict = true;
+    }
+    if (scoped) {
+      if (p.node && p.kind !== "任务")
+        throw Error("节点不能引用其他路线的内容。");
+      if (
+        !["节点", "任务"].includes(p.kind) ||
+        (old && (old.route !== opts.route || p.version !== old.version)) ||
+        (p.route !== undefined && p.route !== opts.route)
+      )
+        throw Error("仅允许调整所选路线的节点和任务，修改时请保留版本号。");
+      if (
+        (p.project !== undefined && p.project !== (old?.project || "")) ||
+        (p.task !== undefined && p.task !== (old?.task || "")) ||
+        p.deps?.some((id) => {
+          const dep = find(d, id);
+          return dep && dep.route !== opts.route && !old?.deps.includes(id);
+        })
+      )
+        throw Error("不能跨路线调整关联。");
+    }
+  }
   const { rows, conflicts } = inspectPlan(d, input, opts.task, opts.onlyNew);
+  if (progressConflict)
+    conflicts.push(
+      "AI 建议包含学习进度变更。请移除进度变更后再导入，实际掌握状态由你确认。",
+    );
+  if (scoped && rows.some((r) => r.route !== opts.route))
+    throw Error("建议超出所选路线。");
+  if (opts.intent === "create" && opts.goalMode) {
+    const goals = rows.filter((i) => i.kind === "目标"),
+      routes = rows.filter((i) => i.kind === "路线");
+    const id = opts.goalId || goals[0]?.id;
+    if (
+      (opts.goalId ? goals.length !== 0 : goals.length !== 1) ||
+      !id ||
+      !routes.length ||
+      routes.some((r) => r.goalId !== id) ||
+      rows.some(
+        (i) => i.kind === "节点" && !routes.some((r) => r.id === i.route),
+      )
+    )
+      throw Error(
+        "请为一个目标建立子树，每条新路线填写相同的 goalId，节点归入新路线。",
+      );
+  }
   if (
     opts.intent === "create" &&
-    rows.some((i) => i.kind !== "路线" && i.kind !== "节点")
+    rows.some(
+      (i) =>
+        !(opts.goalMode && i.kind === "目标") &&
+        i.kind !== "路线" &&
+        i.kind !== "节点",
+    )
   )
     throw Error(
       "创建路线只接收路线和节点。含每日任务或项目时，请选择「调整现有计划」。",
@@ -154,7 +239,7 @@ export function review(d: Data, input: unknown, opts: Options) {
         throw Error(i.title + " 超出所选日期范围。请调整开始日期或天数。");
     }
   }
-  return { rows, conflicts };
+  return { rows, conflicts, summary: "" };
 }
 
 const instructions = {
@@ -168,7 +253,20 @@ const instructions = {
 export function makePrompt(d: Data, request: string, o: Options) {
   const { budget, week, overrides, zone, goal, phases } = d.settings;
   const schedule = o.intent === "schedule";
-  const loads = schedule ? indexDays(d) : null;
+  const scoped = o.intent === "adjust" && !!o.route;
+  const guide =
+    o.intent === "create" && o.goalMode
+      ? (o.goalId
+          ? "沿用已有目标，不返回目标条目。目标 ID 为 " + o.goalId
+          : "新增一个 kind 为目标的条目。") +
+        "将目标拆成多条路线，每条路线的 goalId 必须是目标 ID。路线可用 deps 指定前置路线。每条路线都创建节点，节点 route 为路线 ID，deps 只能指向同路线节点，写明 minutes、goal、details。不要安排任务。"
+      : scoped
+        ? "仅优化指定路线的节点和任务，保留已掌握、已完成和固定日期，禁止改进度。更新沿用 id 和 version。未变化的条目及字段省略。" +
+          (o.onlyNew
+            ? ""
+            : '如要拆分或合并请单独返回一个操作，替代下述计划对象。例如 {"action":"split","id":"a","version":1,"titles":["基础","实践"]} 或 {"action":"merge","id":"a","version":1,"other":{"id":"b","version":1},"title":"综合练习"}。使用实际 ID 和版本。')
+        : instructions[o.intent];
+  const loads = schedule || scoped ? indexDays(d) : null;
   const selected = active(d, "任务").find((i) => i.id === o.task);
   if (o.task && !selected) throw Error("选中的任务已变化，请重新选择。");
   // 新建路线不携带既有学习内容。按任务或路线限定上下文时，不发送其他条目的标题。
@@ -176,30 +274,44 @@ export function makePrompt(d: Data, request: string, o: Options) {
     o.intent === "create"
       ? {}
       : {
-          ...(selected
-            ? {}
-            : schedule
-              ? {
-                  route: o.route || "不限",
-                  days: Array.from({ length: o.days }, (_, n) => {
-                    const date = shift(o.start, n);
-                    return {
-                      date,
-                      available: Math.max(
-                        0,
-                        capacity(d, date) - total(loads?.get(date) ?? []),
-                      ),
-                    };
-                  }),
-                }
-              : { goal, phases, overrides }),
+          ...(scoped
+            ? {
+                route: o.route,
+                days: Array.from({ length: 14 }, (_, n) => {
+                  const date = shift(today(zone), n);
+                  return {
+                    date,
+                    available: Math.max(
+                      0,
+                      capacity(d, date) - total(loads?.get(date) ?? []),
+                    ),
+                  };
+                }),
+              }
+            : selected
+              ? {}
+              : schedule
+                ? {
+                    route: o.route || "不限",
+                    days: Array.from({ length: o.days }, (_, n) => {
+                      const date = shift(o.start, n);
+                      return {
+                        date,
+                        available: Math.max(
+                          0,
+                          capacity(d, date) - total(loads?.get(date) ?? []),
+                        ),
+                      };
+                    }),
+                  }
+                : { goal, phases, overrides }),
           budget,
           week,
           current: d.items
             .filter(
               (i) =>
                 !i.deleted &&
-                (schedule
+                (schedule || scoped
                   ? ["路线", "节点", "任务"]
                   : ["路线", "节点", "任务", "项目", "里程碑"]
                 ).includes(i.kind),
@@ -218,6 +330,7 @@ export function makePrompt(d: Data, request: string, o: Options) {
               due: i.due,
               route: i.route,
               node: i.node,
+              ...(scoped ? { goal: i.goal, stage: i.stage } : {}),
               project: i.project,
               task: i.task,
               minutes: i.minutes,
@@ -232,9 +345,10 @@ export function makePrompt(d: Data, request: string, o: Options) {
             })),
         };
   return (
-    instructions[o.intent] +
+    guide +
     (o.task ? "只修改指定的这一项。" : "") +
     (o.onlyNew ? "只新增。" : "") +
+    (scoped && !o.onlyNew ? "除单独的拆分或合并操作外，" : "") +
     '只返回一个 JSON 对象 {"schemaVersion":1,"items":[...]}。新建须包含 kind、唯一英文数字短横线 id 和 title。依赖使用同类条目 ID，任务必填 date 和 minutes，日期 YYYY-MM-DD，周日为 0，时间单位分钟。不要返回备份、脚本、笔记或密钥。' +
     JSON.stringify({ today: today(zone), zone, ...context, request, schema })
   );

@@ -20,7 +20,7 @@ const patch = fields
   .partial()
   .extend({
     id: fields.shape.id,
-    kind: z.enum(["路线", "节点", "任务", "项目", "里程碑"]),
+    kind: z.enum(["目标", "路线", "节点", "任务", "项目", "里程碑"]),
   });
 export const plan = z.strictObject({
   schemaVersion: z.literal(1),
@@ -49,8 +49,8 @@ export function exportPlan(d: Data, tree = false) {
         (i) =>
           !i.deleted &&
           (tree
-            ? ["路线", "节点"]
-            : ["任务", "路线", "节点", "项目", "里程碑"]
+            ? ["目标", "路线", "节点"]
+            : ["目标", "任务", "路线", "节点", "项目", "里程碑"]
           ).includes(i.kind),
       )
       .map((i) =>

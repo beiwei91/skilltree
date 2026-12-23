@@ -13,6 +13,7 @@ import {
   Target,
   CircleCheckBig,
   CalendarClock,
+  Sparkles,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import {
@@ -27,6 +28,7 @@ import {
 import { useState } from "react";
 import { useApp, set, go, change, add, start } from "../stores";
 import { active, find, today, state } from "../models";
+import { GoalSummary } from "./Goals";
 import { SkillPicker } from "../components/SkillPicker";
 import { Task } from "../components/Tasks";
 import { Landscape } from "../components/Landscape";
@@ -174,6 +176,7 @@ export function Home() {
           </div>
         </div>
       </div>
+      <GoalSummary />
       {first && d.items.length > 0 && (
         <section className="card setup row wrap">
           <div className="grow">
@@ -190,18 +193,45 @@ export function Home() {
           </button>
         </section>
       )}
-      {!d.items.length && (
-        <section className="card setup row wrap">
-          <div className="grow">
-            <b>开始规划</b>
-            <small>
-              先建一条学习路线，再到技能树添加想学的内容。已有备份可以直接导入。
-            </small>
+      {!active(d, "路线").length && (
+        <section
+          className="card route-guide"
+          aria-labelledby="route-guide-title"
+        >
+          <h2 id="route-guide-title">
+            <Sparkles />
+            想学什么？让 AI 帮你规划第一条路线
+          </h2>
+          <p>
+            写下目标和目前的基础，AI
+            规划助手会帮你列出要学的技能和先后顺序。预览满意后，再把路线加入技能树。
+          </p>
+          <form
+            className="row wrap"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const goal = new FormData(event.currentTarget).get("goal");
+              go(8, "", String(goal ?? "").trim());
+            }}
+          >
+            <input
+              name="goal"
+              aria-label="学习目标"
+              placeholder="例如：我没学过摄影，想用手机拍好夜景"
+            />
+            <button type="submit" className="primary">
+              用 AI 创建路线 <ChevronRight />
+            </button>
+          </form>
+          <div className="row wrap">
+            <small>下一步可修改目标，不会自动发送。</small>
+            <button className="plain" onClick={() => add("路线")}>
+              新建路线
+            </button>
+            <button className="plain" onClick={() => go(9, "plan-files")}>
+              导入备份
+            </button>
           </div>
-          <button className="primary" onClick={() => add("路线")}>
-            新建路线
-          </button>
-          <button onClick={() => go(9)}>导入备份</button>
         </section>
       )}
       <div className="columns">

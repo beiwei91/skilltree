@@ -22,6 +22,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { load, useApp, go, change } from "./stores";
+import { Goals } from "./pages/Goals";
+import { Target } from "lucide-react";
 import { Home } from "./pages/Home";
 import { Tree } from "./pages/Tree";
 import { Plan } from "./pages/Plan";
@@ -33,6 +35,7 @@ import { Editor } from "./components/Editor";
 import { desktop } from "./repositories";
 import "./styles.css";
 import "./workspace.css";
+import "./goals.css";
 import { Assistant } from "./pages/Assistant";
 const names = [
   "总览",
@@ -45,6 +48,7 @@ const names = [
   "学习伙伴",
   "AI 规划助手",
   "设置",
+  "学习目标",
 ];
 const icons = [
   LayoutDashboard,
@@ -57,6 +61,7 @@ const icons = [
   Bot,
   Sparkles,
   Gear,
+  Target,
 ];
 const pages = [
   Home,
@@ -69,6 +74,7 @@ const pages = [
   Companion,
   Assistant,
   Settings,
+  Goals,
 ];
 function App() {
   const { d, page, edit, notice, ready, fatal } = useApp(),
@@ -110,16 +116,16 @@ function App() {
         (s.motion ? "" : "still ")
       }
     >
-      <aside className={"side " + (more ? "open" : "")}>
+      <aside inert={!!edit} className={"side " + (more ? "open" : "")}>
         <div className="logo">
           <img width={35} src="./tree.svg" />
-          SkillTree <sup>2.0</sup>
+          SkillTree <sup>2.1</sup>
           <button className="mobile plain" onClick={() => open(false)}>
             <X />
           </button>
         </div>
         <nav>
-          {[[0, 1, 2, 3, 4], [5, 6, 7, 8], [9]].map((group, k) => (
+          {[[0, 10, 1, 2, 3, 4], [5, 6, 7, 8], [9]].map((group, k) => (
             <div className="nav-group" key={k}>
               <small>
                 {
@@ -152,7 +158,7 @@ function App() {
           </button>
         </div>
       </aside>
-      <main>
+      <main inert={!!edit}>
         <header>
           <div className="row">
             <button
@@ -208,7 +214,7 @@ function App() {
           <Page key={page} />
         </div>
       </main>
-      <footer>
+      <footer inert={!!edit}>
         {[0, 1, 2, 4].map(nav)}
         <button onClick={() => open(!more)}>
           <MoreHorizontal />

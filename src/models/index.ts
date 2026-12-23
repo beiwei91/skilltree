@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const kinds = [
+  "目标",
   "路线",
   "节点",
   "任务",
@@ -29,6 +30,7 @@ export const fields = z.strictObject({
   description: z.string(),
   category: z.string(),
   tags: z.string(),
+  goalId: z.union([id, z.literal("")]).optional(),
   route: z.string(),
   stage: z.string(),
   node: z.string(),
@@ -201,11 +203,23 @@ export function today(zone = "Asia/Shanghai") {
     new Date(),
   );
 }
+export function pendingRoutes(d: Data, route?: Item) {
+  if (!route?.goalId || !route.deps.length) return [];
+  const nodes = active(d, "节点");
+  return route.deps.filter((id) => {
+    const list = nodes.filter((n) => n.route === id);
+    return !list.length || list.some((n) => n.status !== "已掌握");
+  });
+}
 export function state(d: Data, i: Item) {
   if (i.paused || find(d, i.route)?.paused || i.status === "已暂停")
     return "已暂停";
   if (i.status === "已掌握") return i.status;
-  if (!i.skip && i.deps.some((key) => find(d, key)?.status !== "已掌握"))
+  if (
+    !i.skip &&
+    (pendingRoutes(d, find(d, i.route)).length ||
+      i.deps.some((key) => find(d, key)?.status !== "已掌握"))
+  )
     return "锁定";
   return i.status === "锁定" ? "可以学习" : i.status;
 }
@@ -227,6 +241,13 @@ export function validate(data: Data) {
   function visit(i: Item) {
     if (path.has(i.id)) throw Error("不允许循环依赖");
     if (seen.has(i.id) || i.deleted) return;
+    if (
+      i.goalId &&
+      (i.kind !== "路线" ||
+        map.get(i.goalId)?.kind !== "目标" ||
+        map.get(i.goalId)?.deleted)
+    )
+      throw Error(i.title + " 的整体目标无效");
     path.add(i.id);
     for (const key of i.deps) {
       const p = map.get(key);
@@ -234,6 +255,9 @@ export function validate(data: Data) {
         !p ||
         p.deleted ||
         i.kind !== p.kind ||
+        (i.kind === "路线" &&
+          (i.goalId || p.goalId) &&
+          i.goalId !== p.goalId) ||
         (i.kind === "节点" && i.route !== p.route)
       )
         throw Error(i.title + " 的依赖无效");

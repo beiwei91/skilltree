@@ -289,3 +289,29 @@
   width: 100%;
   accent-color: var(--green);
 }
+
+.route-guide {
+  background: linear-gradient(
+    110deg,
+    var(--card) 45%,
+    color-mix(in srgb, var(--mint) 48%, var(--card))
+  );
+}
+.route-guide form {
+  margin: 14px 0 8px;
+}
+.route-guide input {
+  flex: 1 1 320px;
+}
+.route-guide small {
+  margin-right: auto;
+}
+@media (max-width: 600px) {
+  .route-guide form button,
+  .route-guide small {
+    width: 100%;
+  }
+  .route-guide .row {
+    gap: 6px;
+  }
+}

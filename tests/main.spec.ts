@@ -90,14 +90,12 @@ test("节点添加、编辑、解锁、拒绝环、位置持久化", async ({ pa
   await btn(p, "技能树").click();
   await expect(root.locator("..")).toHaveAttribute("style", transform!);
   await root.click();
-  await p.locator("summary").first().click();
+  await p.locator("summary").filter({ hasText: "前置节点" }).click();
   await p.getByLabel("节点 B", { exact: true }).check();
   await btn(p, "保存").click();
   await expect(p.getByRole("status")).toContainText("循环");
   await p.getByLabel("节点 B", { exact: true }).uncheck();
-  await p
-    .getByLabel("学习状态（掌握所有前置技能后解锁）")
-    .selectOption("已掌握");
+  await p.getByLabel("学习状态").selectOption("已掌握");
   await btn(p, "保存").click();
   await expect(p.locator(".tile").filter({ hasText: "节点 B" })).toContainText(
     "可以学习",

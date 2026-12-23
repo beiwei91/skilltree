@@ -7,14 +7,20 @@ import { planSkill, useApp } from "../stores";
 export function SkillPicker({
   date,
   onAdded,
+  goalId,
 }: {
   date: string;
+  goalId?: string;
   onAdded?: () => void;
 }) {
   const d = useApp((s) => s.d);
   const [open, show] = useState(false);
   const [id, select] = useState("");
-  const options = open ? availableSkills(d) : [];
+  const options = open
+    ? availableSkills(d).filter(
+        (n) => !goalId || find(d, n.route)?.goalId === goalId,
+      )
+    : [];
   const node = options.find((n) => n.id === id);
   return (
     <div className="stack">
@@ -27,7 +33,7 @@ export function SkillPicker({
         }}
       >
         <GitBranch />
-        从技能树选择
+        {goalId ? "选择目标中的技能" : "从技能树选择"}
       </button>
       {open &&
         (options.length ? (

@@ -46,6 +46,8 @@ test("对比技能和跨日计划，拒绝超额，确认前不写入", async ({
   );
   await preview(p, "建议如下\n```json\n" + raw + "\n```");
   await expect(p.locator(".ai-node")).toHaveCount(5);
+  await expect(p.getByRole("alert")).toContainText("进度变更");
+  await expect(button(p, "确认导入 3 项")).toBeDisabled();
   await expect(p.locator(".ai-graph").last()).toContainText("光圈与景深");
   await expect(p.locator(".ai-graph").last()).toContainText("已掌握");
   await expect(p.locator(".ai-day")).toHaveCount(2);
@@ -159,6 +161,54 @@ for (const mobile of [false, true]) {
       await button(p, "总览").click();
       await button(p, "从技能树选择").click();
       await expect(picker.locator("option").last()).toContainText("快门与运动");
+    },
+  );
+}
+
+for (const mobile of [false, true]) {
+  test(
+    "首页引导创建第一条路线 · " + (mobile ? "手机冒险" : "桌面专注"),
+    async ({ page: p }) => {
+      await p.goto("/");
+      if (mobile) {
+        await p.setViewportSize({ width: 360, height: 800 });
+        await button(p, "专注模式").click();
+      }
+      const guide = button(p, "用 AI 创建路线");
+      await expect(guide).toBeVisible();
+      await button(p, "添加任务").click();
+      await p.getByLabel("名称", { exact: true }).fill("独立练习");
+      await button(p, "保存").click();
+      await expect(p.locator(".task")).toContainText("独立练习");
+      await expect(guide).toBeVisible();
+      expect(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      const goal = "我想从零开始学习摄影";
+      await p.getByLabel("学习目标", { exact: true }).fill(goal);
+      await guide.click();
+      await expect(button(p, "创建学习路线")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(p.getByLabel("描述需求")).toHaveValue(goal);
+      await button(p, "下一步，获取建议").click();
+      await preview(p, reply(...tree));
+      await button(p, "确认导入 3 项").click();
+      await expect(p.getByRole("status")).toContainText("已导入");
+      await button(p, "总览").click();
+      await expect(guide).toHaveCount(0);
+      await expect(p.locator(".task")).toContainText("独立练习");
+      await button(p, "技能树").click();
+      await p.getByTitle("编辑路线").click();
+      p.once("dialog", (d) => d.accept());
+      await button(p, "删除").click();
+      await button(p, "总览").click();
+      await expect(guide).toBeVisible();
+      await guide.click();
+      await expect(p.getByLabel("描述需求")).toHaveValue("");
     },
   );
 }

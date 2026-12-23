@@ -22,6 +22,7 @@ type Store = {
   rev: number;
   fatal: string;
   focusId: string;
+  routeDraft?: string;
 };
 export const useApp = create<Store>(() => ({
   d: createWorkspace(),
@@ -35,8 +36,8 @@ export const useApp = create<Store>(() => ({
 }));
 export const set = useApp.setState,
   get = useApp.getState;
-export function go(page: number, focusId = "") {
-  set({ page, focusId, edit: undefined });
+export function go(page: number, focusId = "", routeDraft?: string) {
+  set({ page, focusId, routeDraft, edit: undefined, notice: "" });
   window.scrollTo(0, 0);
 }
 let timeout: number;
@@ -184,9 +185,11 @@ export function saveItem(d: Data, i: Item) {
 export function save(i: Item) {
   return change(
     (d) => saveItem(d, i),
-    i.kind === "任务" && find(get().d, i.id)?.date !== i.date
-      ? "任务变更前"
-      : undefined,
+    i.kind === "路线"
+      ? "路线调整前"
+      : i.kind === "任务" && find(get().d, i.id)?.date !== i.date
+        ? "任务变更前"
+        : undefined,
   );
 }
 export function toggle(i: Item) {
