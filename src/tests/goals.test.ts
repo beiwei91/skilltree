@@ -1,7 +1,9 @@
 import { test, expect } from "vitest";
 import { createWorkspace } from "../data/empty";
-import { item, find, active, state, validate } from "../models";
-import { availableSkills, skillTaskType } from "../services/study";
+import { onDay, schedule } from "../services/scheduler";
+import { completeSkill, saveItem } from "../stores";
+import { item, find, active, state, validate, routeState } from "../models";
+import { studyPrompt, availableSkills, skillTaskType } from "../services/study";
 import { exportPlan, propose } from "../services/plan";
 import { reshape } from "../services/reshape";
 import { review, makePrompt, defaultsFor } from "../services/advice";
@@ -174,4 +176,88 @@ test("单节点提示不含相邻节点或任务，禁止越界、修改进度�
     d.items.map((i) => (i.id === "a" ? { ...i, details: "新内容" } : i)),
   );
   expect(after.pet).toEqual(d.pet);
+});
+test("前置任务完成后才激活，手动暂停优先，恢复时重新判断", () => {
+  const d = fixture(),
+    r = find(d, "r")!,
+    s = find(d, "s")!;
+  r.goalId = s.goalId = "g";
+  r.deps = ["s"];
+  const task = item("任务", "前置练习", { date, route: s.id });
+  d.items.push(
+    item("目标", "学习目标", { id: "g" }),
+    item("节点", "已学技能", { route: s.id, status: "已掌握" }),
+    task,
+  );
+  expect(routeState(d, r)).toBe("锁定");
+  r.paused = true;
+  expect(routeState(d, r)).toBe("暂停");
+  r.paused = false;
+  expect(routeState(d, r)).toBe("锁定");
+  expect(onDay(d, date).map((t) => t.title)).not.toContain("待办");
+  expect(onDay(d, date).map((t) => t.title)).toContain("完成");
+  expect(schedule(d, date).updates.some((t) => t.route === r.id)).toBe(false);
+  task.done = true;
+  expect(routeState(d, r)).toBe("激活");
+  expect(onDay(d, date).map((t) => t.title)).toContain("待办");
+});
+test("暂停路线不给 AI 排期或手动选择，拒绝绕过界面粘贴的安排", () => {
+  const d = fixture(),
+    r = find(d, "r")!;
+  r.paused = true;
+  const o = defaultsFor("schedule", date);
+  const text = makePrompt(d, "排期", o);
+  expect(text).not.toContain("主线");
+  expect(text).not.toContain("实践");
+  expect(() => makePrompt(d, "排期", { ...o, route: "r" })).toThrow();
+  const t = {
+    kind: "任务",
+    title: "尝试",
+    id: "test",
+    node: "a",
+    minutes: 10,
+    date,
+  };
+  expect(() => review(d, { schemaVersion: 1, items: [t] }, o)).toThrow("暂停");
+  expect(() => saveItem(d, item("任务", "尝试", { node: "a", date }))).toThrow(
+    "暂停",
+  );
+  expect(availableSkills(d)).toEqual([]);
+});
+
+test("直接完成遵守前置和暂停，点亮节点且不改动任务或记录", () => {
+  const d = fixture(),
+    a = find(d, "a")!,
+    b = find(d, "b")!;
+  const rest = () =>
+    d.items.filter((i) => i.kind !== "节点" && i.kind !== "路线");
+  const before = structuredClone(rest());
+  expect(() => completeSkill(d, b)).toThrow(/前置/);
+  find(d, "r")!.paused = true;
+  expect(() => completeSkill(d, a)).toThrow(/恢复/);
+  find(d, "r")!.paused = false;
+  expect(() => completeSkill(d, { ...a, version: 0 })).toThrow(/更新/);
+  completeSkill(d, a);
+  expect(a.progress).toBe(100);
+  expect(a.finished).toBeTruthy();
+  expect(() => completeSkill(d, a)).toThrow(/已掌握/);
+  completeSkill(d, b);
+  expect(rest()).toEqual(before);
+  expect(state(d, find(d, "c")!)).toBe("可以学习");
+  validate(d);
+});
+test("提示词只包含选定学习上下文与预算", () => {
+  const d = fixture();
+  d.settings.week = [0, 2];
+  const p = studyPrompt(d, find(d, "b")!);
+  for (const text of [
+    "实践",
+    "起点（学习中）",
+    "主线",
+    "周日、周二",
+    d.settings.budget + " 分钟",
+    "通过标准",
+  ])
+    expect(p).toContain(text);
+  expect(p).not.toMatch(/旧笔记|旧记录|其他内容|待办/);
 });

@@ -1,5 +1,13 @@
 import { addDays, format, parseISO } from "date-fns";
-import { active, actual, find, today, type Data, type Item } from "../models";
+import {
+  active,
+  actual,
+  canPlan,
+  find,
+  today,
+  type Data,
+  type Item,
+} from "../models";
 export const shift = (date: string, n: number) =>
   format(addDays(parseISO(date), n), "yyyy-MM-dd");
 export function capacity(d: Data, date: string) {
@@ -9,8 +17,7 @@ export function capacity(d: Data, date: string) {
     (s.week.includes(parseISO(date).getDay()) ? s.budget : 0)
   );
 }
-export const paused = (d: Data, i: Item) =>
-  d.settings.pause || !!find(d, i.route)?.paused;
+export const paused = (d: Data, i: Item) => d.settings.pause || !canPlan(d, i);
 export const parts = (i: Item) =>
   i.parts.length ? i.parts : [{ date: i.date, minutes: i.minutes }];
 export const onDay = (d: Data, date: string) =>

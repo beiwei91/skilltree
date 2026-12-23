@@ -1,4 +1,9 @@
-import { availableSkills, readySkill, skillTaskType } from "../services/study";
+import {
+  completionBlock,
+  availableSkills,
+  readySkill,
+  skillTaskType,
+} from "../services/study";
 import { create } from "zustand";
 import { repo } from "../repositories";
 import { initialPlan } from "../repositories/initial";
@@ -6,6 +11,7 @@ import {
   type Data,
   type Item,
   validate,
+  canPlan,
   find,
   today,
   item,
@@ -149,6 +155,15 @@ export function put(d: Data, i: Item) {
   else d.items.push(v);
   award(d, v);
 }
+export function completeSkill(d: Data, node: Item) {
+  const current = find(d, node.id);
+  if (!current || current.version !== node.version)
+    throw Error("节点已更新，请重新选择");
+  const reason = completionBlock(d, current);
+  if (reason) throw Error(reason);
+  put(d, { ...current, status: "已掌握" });
+}
+
 export function planSkill(node: Item, date: string) {
   return change((d) => {
     const current = availableSkills(d).find((n) => n.id === node.id);
@@ -172,6 +187,16 @@ export function planSkill(node: Item, date: string) {
 
 // 仅手动完成自选任务时联动，导入和普通练习沿用原有行为。
 export function saveItem(d: Data, i: Item) {
+  const previous = find(d, i.id);
+  if (
+    i.kind === "任务" &&
+    (!previous ||
+      previous.node !== i.node ||
+      previous.route !== i.route ||
+      previous.date !== i.date) &&
+    !canPlan(d, i)
+  )
+    throw Error("这条路线已暂停或锁定，暂时不能安排任务。");
   const completing =
     i.kind === "任务" &&
     i.type === skillTaskType &&

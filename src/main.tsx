@@ -37,6 +37,7 @@ import "./styles.css";
 import "./workspace.css";
 import "./goals.css";
 import { Assistant } from "./pages/Assistant";
+import "./adventure.css";
 const names = [
   "总览",
   "技能树",

@@ -205,20 +205,56 @@ export function today(zone = "Asia/Shanghai") {
 }
 export function pendingRoutes(d: Data, route?: Item) {
   if (!route?.goalId || !route.deps.length) return [];
+  const routes = new Map(active(d, "路线").map((r) => [r.id, r]));
   const nodes = active(d, "节点");
-  return route.deps.filter((id) => {
-    const list = nodes.filter((n) => n.route === id);
-    return !list.length || list.some((n) => n.status !== "已掌握");
-  });
+  const owners = new Map(nodes.map((n) => [n.id, n.route]));
+  const populated = new Set(nodes.map((n) => n.route));
+  const pending = new Set(
+    nodes.filter((n) => n.status !== "已掌握").map((n) => n.route),
+  );
+  for (const t of active(d, "任务")) {
+    const key = owners.get(t.node) || t.route;
+    if (key) populated.add(key);
+    if (!t.done) pending.add(key);
+  }
+  const visited = new Set<string>();
+  function unfinished(id: string): boolean {
+    if (!populated.has(id) || pending.has(id)) return true;
+    if (visited.has(id)) return false;
+    visited.add(id);
+    if (routes.get(id)?.deps.some(unfinished)) {
+      pending.add(id);
+      return true;
+    }
+    return false;
+  }
+  return route.deps.filter(unfinished);
+}
+export function routeState(d: Data, route: Item) {
+  if (route.paused) return "暂停";
+  return pendingRoutes(d, route).length ? "锁定" : "激活";
+}
+export function canPlan(d: Data, i: Item) {
+  const id =
+    i.kind === "路线"
+      ? i.id
+      : (i.kind === "任务" && i.node ? find(d, i.node)?.route : "") || i.route;
+  if (!id) return true;
+  const route = find(d, id);
+  return (
+    !!route &&
+    !route.deleted &&
+    route.kind === "路线" &&
+    routeState(d, route) === "激活"
+  );
 }
 export function state(d: Data, i: Item) {
   if (i.paused || find(d, i.route)?.paused || i.status === "已暂停")
     return "已暂停";
   if (i.status === "已掌握") return i.status;
   if (
-    !i.skip &&
-    (pendingRoutes(d, find(d, i.route)).length ||
-      i.deps.some((key) => find(d, key)?.status !== "已掌握"))
+    pendingRoutes(d, find(d, i.route)).length ||
+    (!i.skip && i.deps.some((key) => find(d, key)?.status !== "已掌握"))
   )
     return "锁定";
   return i.status === "锁定" ? "可以学习" : i.status;

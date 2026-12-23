@@ -40,7 +40,9 @@ for (const mobile of [false, true])
       await btn("校验并预览").click();
       await btn("确认导入 3 项").click();
       await btn("查看学习目标").click();
-      await expect(page.getByText("光影练习", { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("article").getByText("光影练习", { exact: true }),
+      ).toBeVisible();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

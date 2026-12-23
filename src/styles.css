@@ -29,67 +29,6 @@
   --muted: #9db0b8;
   color-scheme: dark;
 }
-.game {
-  --bg: #eef3ea;
-  --mint: #d6f1db;
-  --green: #27664b;
-}
-.game.dark {
-  --bg: #141e1a;
-  --mint: #294739;
-  --green: #92eab7;
-}
-.game :is(.card, .tile, .hero, .primary) {
-  border-radius: 5px;
-  box-shadow: 0 4px 0 #46866c35;
-}
-.game .side {
-  background: linear-gradient(165deg, var(--card) 55%, var(--mint));
-}
-.game .canvas {
-  background-color: var(--bg);
-  background-image:
-    linear-gradient(
-      45deg,
-      #6eb57614 25%,
-      transparent 25%,
-      transparent 75%,
-      #6eb57614 75%
-    ),
-    linear-gradient(
-      45deg,
-      #6eb57614 25%,
-      transparent 25%,
-      transparent 75%,
-      #6eb57614 75%
-    );
-  background-size: 36px 36px;
-  background-position:
-    0 0,
-    18px 18px;
-}
-.game .react-flow {
-  background: transparent;
-}
-.game .tile:before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  right: 10px;
-  width: 11px;
-  height: 11px;
-  background: #ffce6a;
-  border: 2px solid #967739;
-  transform: rotate(45deg);
-}
-.game .tile[data-status="锁定"]:before {
-  background: #94a5af;
-  border-color: #667780;
-}
-.game .tile {
-  border-width: 3px;
-  box-shadow: 0 0 16px #4eca9638;
-}
 * {
   box-sizing: border-box;
 }
@@ -922,8 +861,8 @@ article ul {
   gap: 10px;
   align-items: center;
   width: 224px;
-  height: 82px;
-  padding: 12px;
+  height: 106px;
+  padding: 3px 9px 37px;
   background: var(--card);
   border: 2px solid #81cdbb;
   border-radius: 13px;
@@ -935,6 +874,44 @@ article ul {
   white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.study-actions {
+  display: flex;
+  gap: 6px;
+}
+.study-actions button {
+  flex: 1 0 auto;
+  font-size: 13px;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+.study-actions button:first-child {
+  color: var(--green);
+  background: var(--mint);
+}
+.study-actions svg {
+  width: 14px;
+  height: 14px;
+}
+.tile .study-actions {
+  position: absolute;
+  inset: auto 8px 6px;
+}
+.tile .study-actions button {
+  font-size: 12px;
+  gap: 4px;
+  min-height: 30px;
+  padding: 2px 4px;
+}
+.study-entry {
+  padding-bottom: 12px;
+}
+.study-entry .line {
+  overflow-wrap: anywhere;
+}
+.tree-planner textarea[readonly] {
+  width: 100%;
+  min-height: 50vh;
 }
 .tile[data-status="锁定"] {
   border-color: #c5cfd4;

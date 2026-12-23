@@ -14,7 +14,7 @@ import {
   Sparkles,
   FolderOpen,
 } from "lucide-react";
-import { active, today } from "../models";
+import { active, canPlan, today } from "../models";
 import { useApp, go, toast } from "../stores";
 import {
   adviceError,
@@ -333,11 +333,13 @@ export function Planner({
                 }
               >
                 <option value="">全部计划或指定任务</option>
-                {active(d, "路线").map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.title}
-                  </option>
-                ))}
+                {active(d, "路线")
+                  .filter((r) => canPlan(d, r))
+                  .map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.title}
+                    </option>
+                  ))}
               </select>
             </label>
           )}
@@ -349,9 +351,9 @@ export function Planner({
                   value={options.route}
                   onChange={(e) => update({ route: e.target.value })}
                 >
-                  <option value="">不限路线</option>
+                  <option value="">全部激活路线及独立任务</option>
                   {active(d, "路线")
-                    .filter((i) => !i.paused)
+                    .filter((i) => canPlan(d, i))
                     .map((i) => (
                       <option value={i.id} key={i.id}>
                         {i.title}
@@ -395,7 +397,7 @@ export function Planner({
                 >
                   <option value="">不限任务</option>
                   {active(d, "任务")
-                    .filter((i) => !i.done)
+                    .filter((i) => !i.done && canPlan(d, i))
                     .map((i) => (
                       <option key={i.id} value={i.id}>
                         仅 {i.title}

@@ -1,0 +1,428 @@
+.app.game {
+  --bg: #edf0fc;
+  --card: #fff;
+  --text: #1b2144;
+  --green: #5340ba;
+  --mint: #e9e6ff;
+  --muted: #56618a;
+  --line: #d6dcf1;
+  --sky-stars:
+    radial-gradient(1px 1px at 7px 28px, #bcefffad, transparent),
+    radial-gradient(1.5px 1.5px at 63px 18px, #fff9, transparent),
+    radial-gradient(1px 1px at 22px 98px, #cbc3ffba, transparent),
+    radial-gradient(1.5px 1.5px at 152px 65px, #93ebffce, transparent);
+  background:
+    radial-gradient(ellipse at 85% 0%, #9972ff22, transparent 58%), var(--bg);
+}
+.app.game.dark {
+  --bg: #080f23;
+  --card: #121c37;
+  --line: #2a385d;
+  --text: #eff4ff;
+  --muted: #abbadf;
+  --green: #83ecff;
+  --mint: #263957;
+}
+.game .side {
+  --card: #101a36;
+  --text: #fff;
+  --muted: #b0bee2;
+  --green: #85f6ff;
+  --mint: #263858;
+  --line: #2c3962;
+  color: var(--text);
+  background: linear-gradient(165deg, #101731 43%, #1d2050 100%);
+}
+.game .side .logo sup,
+.game .mode {
+  background: #34286a;
+  color: #d8ccff;
+  border: 1px solid #6553b9;
+}
+.game .nav-group button.active {
+  background: linear-gradient(90deg, #204374, #302960);
+  color: #9df7ff;
+  box-shadow:
+    inset 3px 0 #75efff,
+    0 0 24px #496af028;
+}
+.app.game .primary {
+  background: linear-gradient(115deg, #5055d7, #783adc);
+  box-shadow: 0 4px 14px #6641de32;
+  color: white;
+}
+.app.game .primary:hover {
+  filter: brightness(1.12);
+}
+.app.game .card {
+  box-shadow: 0 6px 24px #10103a0a;
+  border-radius: 17px;
+}
+.game .track > div,
+.game .goal-entry .track > span {
+  background: linear-gradient(90deg, #766bff, #1acdd4);
+}
+.game .card h2 > svg,
+.game h1 {
+  color: var(--green);
+}
+.app.game .hero,
+.game .goals .mission {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #101632;
+  color: white;
+  --muted: #c4d4f5;
+  --green: #7ef6ff;
+  --line: #586aa8;
+  --card: #1d2952;
+  box-shadow:
+    inset 0 0 50px #5739bc30,
+    0 10px 30px #15225524;
+  border: 1px solid #5863a2;
+  border-radius: 20px;
+}
+.app.game .hero {
+  padding: 30px 34px;
+  min-height: 266px;
+}
+.game .hero h2 {
+  font-size: clamp(23px, 2vw, 32px);
+  margin: 8px 0 22px;
+  max-width: 50%;
+  letter-spacing: 0.01em;
+}
+.game .kicker {
+  letter-spacing: 0.15em;
+}
+.game .metrics strong {
+  font-size: 26px;
+  color: #fff;
+}
+.game .metrics > div {
+  border-color: #8792c960;
+}
+.game .metrics small svg {
+  color: #89e9fb;
+}
+.game .hero .primary,
+.game .mission .primary {
+  background: linear-gradient(105deg, #6ef6ee, #89beff);
+  color: #10234b;
+  box-shadow: 0 0 24px #50eeff33;
+}
+.game .hero .plain {
+  color: #e0e5ff;
+}
+.expedition {
+  position: absolute;
+  inset: 0 0 0 15%;
+  z-index: -1;
+  background: url("./skyline.svg") right center / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent 6%, #000 57%);
+}
+.expedition .robot {
+  position: absolute;
+  right: 33%;
+  bottom: 12%;
+  width: clamp(56px, 5.2vw, 88px);
+  filter: drop-shadow(0 0 12px #7cffff80);
+}
+.expedition .xp {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffe5a1;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid #d8ac645e;
+  background: #161738ce;
+}
+.game .goals .mission {
+  background:
+    linear-gradient(95deg, #101632 30%, #111d46df 55%, #17255647),
+    url("./skyline.svg") right center / cover;
+}
+.game .goals .mission strong {
+  color: #9effef;
+  font-size: 30px;
+}
+.game .goals .mission .track {
+  background: #080f29c7;
+  outline: 1px solid #7caaff73;
+}
+.game .mission p {
+  max-width: 65%;
+  color: #dfebff;
+}
+.game .mission button:not(.primary) {
+  background: #1b2658e6;
+  color: white;
+}
+.game .mission button:not(.primary):hover {
+  background: #393d84;
+}
+.game .mission input {
+  color: var(--text);
+}
+.game .goal-entry {
+  background: linear-gradient(112deg, var(--card), var(--mint));
+  border-radius: 14px;
+  box-shadow: none;
+}
+.game .goals .goal-grid article {
+  border-left-width: 3px;
+}
+.game .route-map,
+.game .canvas {
+  --card: #131d3f;
+  --bg: #0c142e;
+  --text: #edf6ff;
+  --muted: #b3c4eb;
+  --line: #354472;
+  --green: #81efff;
+  --mint: #23365d;
+  color: var(--text);
+  --edge-idle: #818ac9;
+  --edge-done: #49f7ce;
+}
+.game .route-map [data-route-state="激活"] {
+  --route-color: #62f7cd;
+  --route-fill: #103b43;
+}
+.game .route-map [data-route-state="锁定"] {
+  --route-color: #b5c9f6;
+  --route-fill: #202e56;
+}
+.game .route-map [data-route-state="暂停"] {
+  --route-color: #ffd282;
+  --route-fill: #463044;
+}
+.game .map-window,
+.game .canvas {
+  background-color: #080f27;
+  background-image:
+    var(--sky-stars),
+    radial-gradient(ellipse at 55% 0%, #5737a561, transparent 68%),
+    radial-gradient(ellipse at 14% 90%, #12699650, transparent 54%),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      transparent 0 89px,
+      #84a3ed10 90px 91px,
+      transparent 92px 110px
+    );
+  background-size:
+    83px 79px,
+    153px 121px,
+    111px 135px,
+    213px 234px,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  box-shadow: inset 0 0 50px #05081166;
+}
+.game .map-window svg {
+  color: #9c9ffc;
+}
+.game .map-window svg > path[marker-end] {
+  filter: drop-shadow(0 0 3px #6568ff);
+}
+.game .map-window .map-root {
+  border-radius: 24px;
+  background: linear-gradient(105deg, #503db8, #8047b2);
+  color: #fff;
+  border: 1px solid #d5ceff;
+  box-shadow: 0 0 22px #9b87ff82;
+}
+.game .map-root .lucide {
+  color: #ffe6b5;
+}
+.game .goals .map-branch {
+  border-radius: 14px;
+  box-shadow: 0 0 18px color-mix(in srgb, currentColor 19%, transparent);
+  border-width: 1px;
+}
+.game .map-branch .lucide {
+  color: inherit;
+}
+.game .map-branch:hover {
+  transform: translateY(-2px);
+}
+.game .react-flow {
+  background: transparent;
+}
+.game .react-flow__edge-path {
+  filter: drop-shadow(0 0 4px #707aea);
+}
+.game .react-flow__controls button {
+  background: #223055;
+  color: #d9e6ff;
+  fill: currentColor;
+  border-color: var(--line);
+}
+.game .react-flow__attribution {
+  background: #1a2648;
+  color: #b1bfed;
+}
+.game .tile {
+  --node: #66f3db;
+  --node-base: #113947;
+  background: linear-gradient(113deg, var(--node-base), #121c39);
+  border: 1.5px solid var(--node);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--node) 19%, transparent);
+  border-radius: 14px;
+}
+.game .tile[data-status="锁定"] {
+  --node: #899cce;
+  --node-base: #233159;
+  color: #c4d3f6;
+}
+.game .tile[data-status="已掌握"] {
+  --node: #ffda8d;
+  --node-base: #453252;
+}
+.game .tile[data-status="学习中"] {
+  --node: #63c1ff;
+  --node-base: #183d69;
+  animation: none;
+}
+.game .tile[data-status="待复习"] {
+  --node: #dba4ff;
+  --node-base: #40295f;
+}
+.game .tile[data-status="已暂停"] {
+  --node: #ffbc76;
+  --node-base: #493045;
+}
+.game .tile .symbol,
+.game .tile .node-ai {
+  color: var(--node);
+  background: color-mix(in srgb, var(--node) 12%, transparent);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.game .tile .react-flow__handle {
+  background: var(--node);
+  border: 2px solid #151c38;
+}
+.game .tile .grow small {
+  color: var(--node);
+}
+@media (max-width: 1000px) {
+  .app.game .hero {
+    padding: 22px;
+    min-height: 234px;
+  }
+  .expedition {
+    left: 0;
+    mask-image: linear-gradient(90deg, transparent 24%, #000 75%);
+  }
+  .expedition .robot {
+    right: 16%;
+    bottom: 5%;
+  }
+  .game .hero .metrics > div {
+    padding-right: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .app.game .hero {
+    padding: 130px 16px 18px;
+  }
+  .game .hero h2 {
+    max-width: 100%;
+    font-size: 21px;
+    margin: 4px 0 16px;
+  }
+  .expedition {
+    height: 159px;
+    background-size: auto 100%;
+    mask-image: linear-gradient(180deg, #000 72%, transparent);
+  }
+  .expedition .robot {
+    width: 55px;
+    bottom: 15%;
+    right: 46%;
+  }
+  .expedition .xp {
+    top: 10px;
+    left: 12px;
+    right: auto;
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .game .hero .metrics {
+    justify-content: space-between;
+  }
+  .game .metrics strong {
+    font-size: 20px;
+  }
+  .game .hero .metrics > div {
+    padding-right: 0;
+  }
+  .game .goals .mission {
+    background:
+      linear-gradient(0deg, #101632 60%, #111d4699 80%, transparent),
+      url("./skyline.svg") right top/auto 190px no-repeat,
+      #101632;
+    padding-top: 108px;
+  }
+  .game .goals .mission p {
+    max-width: 100%;
+  }
+}
+.game .mission {
+  --text: #edf6ff;
+  color-scheme: dark;
+}
+.game .task-filters {
+  margin-bottom: 12px;
+}
+.game .recharts-cartesian-axis-tick-value {
+  fill: var(--muted);
+}
+.game .soft:hover,
+.game .circle:hover {
+  color: var(--text);
+  background: var(--mint);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.game .meteor {
+  position: absolute;
+  pointer-events: none;
+  top: 2%;
+  right: 37%;
+  height: 2px;
+  width: 122px;
+  opacity: 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #f2ffff, #79eaff66, transparent);
+  animation: meteor-flight 9s ease-in infinite;
+}
+@keyframes meteor-flight {
+  0% {
+    opacity: 0;
+    transform: translate(50px, -20px) rotate(-25deg);
+  }
+  6% {
+    opacity: 0.98;
+  }
+  16%,
+  100% {
+    opacity: 0;
+    transform: translate(-185px, 90px) rotate(-25deg);
+  }
+}
+@media (max-width: 700px) {
+  .game .mission .row.wrap {
+    gap: 9px;
+  }
+  .game .meteor {
+    width: 65px;
+  }
+}

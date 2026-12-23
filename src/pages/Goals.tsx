@@ -1,3 +1,4 @@
+import { RouteBadge, RouteToggle, RouteMap } from "../components/RouteMap";
 import { SkillPicker } from "../components/SkillPicker";
 import { useState } from "react";
 import {
@@ -6,7 +7,6 @@ import {
   Sparkles,
   Plus,
   ChevronRight,
-  Lock,
   Check,
   Pencil,
   Compass,
@@ -16,6 +16,7 @@ import {
   item,
   find,
   pendingRoutes,
+  routeState,
   today,
   type Data,
   type Item,
@@ -262,6 +263,9 @@ export function Goals() {
               </div>
             )}
           </section>
+          {!!trees.length && (
+            <RouteMap key={goal.id} goal={goal} routes={trees} />
+          )}
           <h2>
             {game ? "探索领域" : "子技能树"} · {trees.length}
           </h2>
@@ -271,29 +275,21 @@ export function Goals() {
               const list = nodes.filter((n) => n.route === r.id),
                 p = progress(list),
                 waiting = pendingRoutes(d, r);
-              const Symbol =
-                p.percent === 100 ? Check : waiting.length ? Lock : Flag;
+              const Symbol = p.percent === 100 ? Check : Flag;
+              const status = routeState(d, r);
               return (
-                <article className="card stack" key={r.id}>
+                <article
+                  className="card stack"
+                  data-route-state={status}
+                  key={r.id}
+                >
                   <div className="row between">
                     <span className="badge">
                       <Symbol />
                       {game ? "区域 " : "路线 "}
                       {j + 1}
                     </span>
-                    <small>
-                      {r.paused
-                        ? "已暂停"
-                        : p.percent === 100
-                          ? "已完成"
-                          : waiting.length
-                            ? "待解锁"
-                            : !list.length
-                              ? "待添加节点"
-                              : p.count
-                                ? "学习中"
-                                : "可学习"}
-                    </small>
+                    <RouteBadge status={status} />
                   </div>
                   <h3>{r.title}</h3>
                   <div className="track">
@@ -311,7 +307,8 @@ export function Goals() {
                       进入子树
                       <ChevronRight />
                     </button>
-                    {!r.paused && !!list.length && !waiting.length && (
+                    <RouteToggle route={r} />
+                    {status === "激活" && !!list.length && (
                       <button
                         className="plain"
                         onClick={() => go(8, "schedule:" + r.id)}
@@ -337,6 +334,8 @@ export function Goals() {
               <button className="plain" onClick={() => go(1, r.id)}>
                 {r.title}
               </button>
+              <RouteBadge status={routeState(d, r)} />
+              <RouteToggle route={r} />
               {goal && (
                 <button
                   onClick={() => set({ edit: { ...r, goalId: goal.id } })}

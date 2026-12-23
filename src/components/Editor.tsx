@@ -17,6 +17,7 @@ import highlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
 import {
   active,
+  canPlan,
   actual,
   find,
   item,
@@ -250,6 +251,7 @@ export function Editor({ initial }: { initial: Item }) {
           <b>关联{kind}</b>
           <button
             type="button"
+            disabled={kind === "任务" && !canPlan(d, v)}
             onClick={() =>
               add(kind, {
                 [key]: v.id,
@@ -357,12 +359,20 @@ export function Editor({ initial }: { initial: Item }) {
                 )}
                 {task && (
                   <div className="duo">
-                    {select("route", "学习路线", active(d, "路线"))}
+                    {select(
+                      "route",
+                      "学习路线",
+                      active(d, "路线").filter(
+                        (r) => canPlan(d, r) || existing?.route === r.id,
+                      ),
+                    )}
                     {select(
                       "node",
                       "技能节点",
                       active(d, "节点").filter(
-                        (i) => !v.route || i.route === v.route,
+                        (i) =>
+                          (!v.route || i.route === v.route) &&
+                          (canPlan(d, i) || existing?.node === i.id),
                       ),
                     )}
                   </div>

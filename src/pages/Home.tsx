@@ -62,6 +62,8 @@ export function Home() {
     (i) => filter === "全部" || i.done === (filter === "已完成"),
   );
   const available = capacity(d, date);
+  const goals = active(d, "目标");
+  const mission = s.game && !s.goal && goals.length === 1 ? goals[0].title : "";
   const learned = stats[6].分钟;
   const current = active(d, "节点").filter((i) => state(d, i) === "学习中");
   const next = [...new Set(tasks.filter((i) => !i.done).map((i) => i.node))]
@@ -127,9 +129,12 @@ export function Home() {
         )}
         <div className="relative">
           <div className="row kicker">
-            <Target /> {s.game ? "今日主线" : "今日目标"}
+            <Target />{" "}
+            {s.game ? (mission ? "主线使命" : "今日主线") : "今日目标"}
           </div>
-          <h2>{s.pause ? "计划已暂停" : s.goal || "从一个小目标开始"}</h2>
+          <h2>
+            {s.pause ? "计划已暂停" : s.goal || mission || "从一个小目标开始"}
+          </h2>
           <div className="row metrics">
             {[
               ["计划学习", total, Timer],
@@ -255,7 +260,7 @@ export function Home() {
                 style={{ width: (100 * done) / (tasks.length || 1) + "%" }}
               />
             </div>
-            <div className="row between wrap">
+            <div className="row between wrap task-filters">
               <div className="row">
                 {["全部", "待完成", "已完成"].map((l) => (
                   <button
@@ -363,7 +368,7 @@ export function Home() {
                 <Bar
                   dataKey="分钟"
                   radius={[5, 5, 2, 2]}
-                  fill="#27aa90"
+                  fill={s.game ? (s.dark ? "#67e1e6" : "#7051df") : "#27aa90"}
                   background={{ fill: "#63b79f14", radius: 5 }}
                   barSize={19}
                 />

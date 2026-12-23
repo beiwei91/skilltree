@@ -128,110 +128,6 @@
   outline-offset: 3px;
 }
 /* Adventure uses the same task hierarchy, with a twilight skyline and gold accents. */
-.app.game {
-  --bg: #f4f1fb;
-  --text: #292440;
-  --green: #6944b1;
-  --muted: #695f81;
-  --mint: #ede5ff;
-  --line: #dfd8ee;
-  background-image: radial-gradient(#9574cb1c 1px, transparent 1px);
-  background-size: 18px 18px;
-}
-.app.game.dark {
-  --bg: #161426;
-  --card: #232038;
-  --text: #f7f4ff;
-  --green: #cfb7ff;
-  --mint: #423366;
-  --muted: #c1b6db;
-  --line: #40385b;
-}
-.game .side {
-  background: #201c38;
-  --card: #292447;
-  --text: #fff;
-  --muted: #c7bedc;
-  --green: #ffda87;
-  --mint: #453668;
-  --line: #40355d;
-  color: var(--text);
-}
-.game .nav-group button.active {
-  background: linear-gradient(95deg, #51407e, #33294e);
-}
-.app.game .hero {
-  background: #262140;
-  color: #fff;
-  --green: #ffda87;
-  --muted: #e0d6f7;
-  border: 2px solid #554979;
-  border-radius: 14px;
-  box-shadow: 0 4px #34285633;
-}
-.game .hero h2 {
-  max-width: 54%;
-}
-.expedition {
-  position: absolute;
-  inset: 0 0 0 23%;
-  z-index: -1;
-  mask-image: linear-gradient(90deg, transparent 4%, #000 60%);
-}
-.expedition > svg {
-  width: 100%;
-  height: 100%;
-}
-.expedition .robot {
-  position: absolute;
-  width: clamp(70px, 8vw, 110px);
-  right: 24%;
-  bottom: 13%;
-  filter: drop-shadow(0 4px 3px #21163780);
-}
-.expedition .xp {
-  position: absolute;
-  right: 16px;
-  top: 15px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  background: #231c43e6;
-  color: #ffda87;
-  border-radius: 20px;
-  border: 1px solid #ffda8760;
-  font-size: 12px;
-}
-.game .primary {
-  background: #6945b8;
-  border-radius: 9px;
-  box-shadow: 0 3px #412a77;
-}
-.game .primary:hover {
-  background: #5735a2;
-}
-.game .hero .primary {
-  color: #352750;
-  background: #ffda87;
-  box-shadow: 0 3px #c08c44;
-}
-.game .card {
-  box-shadow: 0 3px #65558e1c;
-}
-.game .track > div {
-  background: linear-gradient(90deg, #7655be, #bb8fee);
-}
-.game .tile[data-status="已掌握"] {
-  border-color: #e7b44f;
-  box-shadow: 0 0 16px #ffbe5159;
-  background: var(--mint);
-  color: var(--text);
-}
-.game .canvas {
-  background-image: radial-gradient(#9974d536 1px, transparent 1px);
-  background-size: 20px 20px;
-}
 @media (max-width: 980px) {
   .daily-ring {
     width: 112px;
@@ -250,21 +146,6 @@
   }
   .app .hero h2 {
     max-width: 100%;
-  }
-  .expedition {
-    left: 0;
-    mask-image:
-      linear-gradient(90deg, transparent 34%, #000),
-      linear-gradient(0deg, #000, transparent 75%);
-    mask-composite: intersect;
-  }
-  .expedition .robot {
-    right: 6%;
-    width: 58px;
-    bottom: 4%;
-  }
-  .expedition .xp {
-    display: none;
   }
   .app .hero .metrics {
     position: relative;

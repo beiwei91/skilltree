@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { active, find, state, today, type Data, type Item } from "../models";
+import {
+  active,
+  canPlan,
+  find,
+  state,
+  today,
+  type Data,
+  type Item,
+} from "../models";
 import { operation, reshape, reshapeSummary } from "./reshape";
 import { inspectPlan, schema, plan } from "./plan";
 import { capacity, parts, paused, shift } from "./scheduler";
@@ -248,6 +256,21 @@ export function review(d: Data, input: unknown, opts: Options) {
     }
   }
   const { rows, conflicts } = inspectPlan(d, input, opts.task, opts.onlyNew);
+  const proposed = new Map(d.items.map((i) => [i.id, i]));
+  for (const row of rows) proposed.set(row.id, row);
+  const next = { ...d, items: [...proposed.values()] };
+  for (const row of rows) {
+    const old = find(d, row.id);
+    if (
+      row.kind === "任务" &&
+      ((old && !canPlan(d, old)) ||
+        !canPlan(next, row) ||
+        (!canPlan(d, row) && find(d, row.route)))
+    )
+      throw Error("暂停或锁定的路线不能安排任务，请先恢复路线或完成前置要求。");
+    if (old?.kind === "路线" && old.paused && !row.paused)
+      throw Error("请手动恢复暂停的路线。");
+  }
   if (progressConflict)
     conflicts.push(
       "AI 建议包含学习进度变更。请移除进度变更后再导入，实际掌握状态由你确认。",
@@ -331,6 +354,12 @@ export function makePrompt(d: Data, request: string, o: Options) {
   const { budget, week, overrides, zone, goal, phases } = d.settings;
   const schedule = o.intent === "schedule";
   const scoped = o.intent === "adjust" && !!o.route;
+  if (
+    schedule &&
+    o.route &&
+    !active(d, "路线").some((r) => r.id === o.route && canPlan(d, r))
+  )
+    throw Error("仅能为激活路线排期。");
   const guide =
     o.intent === "create" && o.goalMode
       ? (o.goalId
@@ -338,14 +367,15 @@ export function makePrompt(d: Data, request: string, o: Options) {
           : "新增一个 kind 为目标的条目。") +
         "将目标拆成多条路线，每条路线的 goalId 必须是目标 ID。路线可用 deps 指定前置路线。每条路线都创建节点，节点 route 为路线 ID，deps 只能指向同路线节点，写明 minutes、goal、details。不要安排任务。"
       : scoped
-        ? "仅优化指定路线的节点和任务，保留已掌握、已完成和固定日期，禁止改进度。更新沿用 id 和 version。未变化的条目及字段省略。" +
+        ? "canSchedule 为 false 时只可编辑技能内容，不可安排任务。仅优化指定路线的节点和任务，保留已掌握、已完成和固定日期，禁止改进度。更新沿用 id 和 version。未变化的条目及字段省略。" +
           (o.onlyNew
             ? ""
             : '如要拆分或合并请单独返回一个操作，替代下述计划对象。例如 {"action":"split","id":"a","version":1,"titles":["基础","实践"]} 或 {"action":"merge","id":"a","version":1,"other":{"id":"b","version":1},"title":"综合练习"}。使用实际 ID 和版本。')
         : instructions[o.intent];
   const loads = schedule || scoped ? indexDays(d) : null;
   const selected = active(d, "任务").find((i) => i.id === o.task);
-  if (o.task && !selected) throw Error("选中的任务已变化，请重新选择。");
+  if (o.task && (!selected || !canPlan(d, selected)))
+    throw Error("选中的任务已变化，请重新选择。");
   // 新建路线不携带既有学习内容。按任务或路线限定上下文时，不发送其他条目的标题。
   const context =
     o.intent === "create"
@@ -388,6 +418,7 @@ export function makePrompt(d: Data, request: string, o: Options) {
             .filter(
               (i) =>
                 !i.deleted &&
+                ((scoped && i.kind !== "任务") || canPlan(d, i)) &&
                 (schedule || scoped
                   ? ["路线", "节点", "任务"]
                   : ["路线", "节点", "任务", "项目", "里程碑"]
@@ -418,6 +449,7 @@ export function makePrompt(d: Data, request: string, o: Options) {
               deps: i.deps,
               priority: i.priority,
               paused: i.paused,
+              ...(scoped ? { canSchedule: canPlan(d, i) } : {}),
               fixed: i.fixed,
             })),
         };

@@ -7,8 +7,9 @@ import {
   addMonths,
 } from "date-fns";
 import { ChevronLeft, ChevronRight, Plus, CalendarSync } from "lucide-react";
-import { active, find, today, type Item } from "../models";
-import { useApp, change, add, set, save, toast } from "../stores";
+import { RouteBadge, RouteToggle } from "../components/RouteMap";
+import { active, canPlan, routeState, find, today, type Item } from "../models";
+import { useApp, change, add, set, toast } from "../stores";
 import {
   shift,
   onDay,
@@ -53,6 +54,7 @@ export function Plan() {
     if (id === target) return;
     change((d) => {
       const t = find(d, id);
+      if (t && !canPlan(d, t)) throw Error("请先激活任务所属路线");
       if (!t || t.fixed || t.done || t.kind !== "任务")
         throw Error("只有未完成且没有固定日期的任务可以移动");
       if (
@@ -83,7 +85,7 @@ export function Plan() {
     return (
       <div
         key={i.id}
-        draggable={!i.fixed && !i.done}
+        draggable={!i.fixed && !i.done && canPlan(d, i)}
         onDragStart={(e) => e.dataTransfer.setData("text/plain", i.id)}
         onDrop={(e) => {
           e.stopPropagation();
@@ -100,6 +102,7 @@ export function Plan() {
           <div className="row">
             <input
               title="选择任务"
+              disabled={!canPlan(d, i)}
               type="checkbox"
               checked={selection.includes(i.id)}
               onChange={(e) =>
@@ -283,7 +286,12 @@ export function Plan() {
               onClick={() =>
                 change((d) => {
                   for (const i of d.items)
-                    if (selection.includes(i.id) && !i.fixed && !i.done) {
+                    if (
+                      selection.includes(i.id) &&
+                      !i.fixed &&
+                      !i.done &&
+                      canPlan(d, i)
+                    ) {
                       i.date = dest;
                       i.parts = [];
                     }
@@ -296,6 +304,7 @@ export function Plan() {
         )}
         {query ? (
           active(d, "任务")
+            .filter((i) => i.done || canPlan(d, i))
             .filter((i) =>
               [
                 i.title,
@@ -359,9 +368,8 @@ export function Plan() {
             <button className="line" onClick={() => set({ edit: i })}>
               {i.title}
             </button>
-            <button onClick={() => save({ ...i, paused: !i.paused })}>
-              {i.paused ? "恢复" : "暂停"}
-            </button>
+            <RouteBadge status={routeState(d, i)} />
+            <RouteToggle route={i} />
           </div>
         ))}
         <p className="whitespace-pre-line">{d.settings.phases}</p>
