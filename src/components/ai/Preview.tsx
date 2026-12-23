@@ -5,6 +5,7 @@ import { dayChanges, total, fieldNames } from "../../services/advice";
 import { TreeCompare } from "./TreeCompare";
 
 export type PreviewData = {
+  contentOnly?: boolean;
   summary?: string;
   before: Data;
   after: Data;
@@ -12,16 +13,23 @@ export type PreviewData = {
   rev: number;
   conflicts: string[];
 };
+// A content edit must not award XP or backfill a completion date.
+function applyRow(d: Data, row: Item, contentOnly: boolean) {
+  if (contentOnly) Object.assign(find(d, row.id)!, row);
+  else put(d, row);
+}
 export function simulate(
   before: Data,
   rows: Item[],
   rev: number,
   conflicts: string[] = [],
+  contentOnly = false,
 ): PreviewData {
   const after = structuredClone(before);
-  for (const i of rows) put(after, i);
+  for (const i of rows) applyRow(after, i, contentOnly);
   validate(after);
   return {
+    contentOnly,
     before,
     after,
     rows: rows.map((i) => find(after, i.id)!),
@@ -48,7 +56,17 @@ function value(d: Data, i: Item, key: keyof Item) {
   if (key === "priority") return ["", "低", "中", "高"][i.priority];
   return String(v);
 }
-function Detail({ i, before, after }: { i: Item; before: Data; after: Data }) {
+function Detail({
+  i,
+  before,
+  after,
+  expanded,
+}: {
+  i: Item;
+  before: Data;
+  after: Data;
+  expanded?: boolean;
+}) {
   const old = find(before, i.id);
   const keys = (Object.keys(fieldNames) as (keyof Item)[]).filter((k) => {
     if (["version", "kind", "id"].includes(k) || !(k in i)) return false;
@@ -69,7 +87,7 @@ function Detail({ i, before, after }: { i: Item; before: Data; after: Data }) {
     );
   });
   return (
-    <details className="ai-detail">
+    <details className="ai-detail" open={expanded}>
       <summary>
         {old ? "修改" : "新增"}
         {i.kind} · {i.title}
@@ -112,7 +130,7 @@ export function Preview({
     if (blocked) return;
     const ok = await change((d) => {
       if (get().rev !== data.rev) throw Error("数据已变化，请重新预览。");
-      for (const i of rows) put(d, i);
+      for (const i of rows) applyRow(d, i, !!data.contentOnly);
     }, "导入前");
     if (ok) {
       toast("已导入，可在设置中撤销");
@@ -125,17 +143,19 @@ export function Preview({
         <h2>确认变更</h2>
         <span className="badge">仅预览 · 尚未保存</span>
       </div>
-      <div className="ai-counts">
-        {[
-          ["新增条目", added],
-          ["修改条目", rows.length - added],
-          ["涉及日期", days.length],
-        ].map(([name, n]) => (
-          <div key={name}>
-            <strong>{n}</strong> {name}
-          </div>
-        ))}
-      </div>
+      {!data.contentOnly && (
+        <div className="ai-counts">
+          {[
+            ["新增条目", added],
+            ["修改条目", rows.length - added],
+            ["涉及日期", days.length],
+          ].map(([name, n]) => (
+            <div key={name}>
+              <strong>{n}</strong> {name}
+            </div>
+          ))}
+        </div>
+      )}
       {data.conflicts.length > 0 && (
         <div className="ai-error" role="alert">
           <b>暂时无法导入，请返回修改建议</b>
@@ -145,87 +165,99 @@ export function Preview({
         </div>
       )}
       {data.summary && <p className="edit-tip">{data.summary}</p>}
-      <TreeCompare before={before} after={after} rows={rows} />
-      <div className="ai-block">
-        <h3>
-          <CalendarDays />
-          每日计划变化
-        </h3>
-        {days.length === 0 ? (
-          <p>每天的任务和时长保持不变。</p>
-        ) : (
-          <div className="ai-days">
-            {days.map(({ date, old, next, limit }) => (
-              <section className="ai-day" key={date}>
-                <div className="row between wrap">
-                  <b>{date}</b>
-                  <small className={total(next) > limit ? "danger" : ""}>
-                    预算 {limit} 分钟 ·{" "}
-                    {total(next) > limit
-                      ? "超出 " + (total(next) - limit)
-                      : "剩余 " + (limit - total(next))}{" "}
-                    分钟
-                  </small>
-                </div>
-                <div className="ai-sides">
-                  {[old, next].map((list, j) => (
-                    <div key={j}>
-                      <div className="row between">
-                        <small>{j ? "调整后" : "调整前"}</small>
-                        <b>{total(list)} 分钟</b>
-                      </div>
-                      <div className="track">
-                        <div
-                          style={{
-                            width:
-                              Math.min(
-                                100,
-                                (100 * total(list)) / (limit || 1),
-                              ) + "%",
-                            background:
-                              total(list) > limit
-                                ? "#cc5637"
-                                : j
-                                  ? "var(--green)"
-                                  : "var(--muted)",
-                          }}
-                        />
-                      </div>
-                      {!list.length && <small>无任务</small>}
-                      {list.map(({ task, minutes }) => (
-                        <div
-                          key={task.id}
-                          className={
-                            "ai-task " +
-                            (ids.has(task.id) ||
-                            ![next, old][j].some((x) => x.task.id === task.id)
-                              ? "ai-highlight"
-                              : "")
-                          }
-                        >
-                          <span>
-                            {task.done ? "✓ " : ""}
-                            {task.title}
-                          </span>
-                          <span>{minutes} 分钟</span>
+      {!data.contentOnly && (
+        <>
+          <TreeCompare before={before} after={after} rows={rows} />
+          <div className="ai-block">
+            <h3>
+              <CalendarDays />
+              每日计划变化
+            </h3>
+            {days.length === 0 ? (
+              <p>每天的任务和时长保持不变。</p>
+            ) : (
+              <div className="ai-days">
+                {days.map(({ date, old, next, limit }) => (
+                  <section className="ai-day" key={date}>
+                    <div className="row between wrap">
+                      <b>{date}</b>
+                      <small className={total(next) > limit ? "danger" : ""}>
+                        预算 {limit} 分钟 ·{" "}
+                        {total(next) > limit
+                          ? "超出 " + (total(next) - limit)
+                          : "剩余 " + (limit - total(next))}{" "}
+                        分钟
+                      </small>
+                    </div>
+                    <div className="ai-sides">
+                      {[old, next].map((list, j) => (
+                        <div key={j}>
+                          <div className="row between">
+                            <small>{j ? "调整后" : "调整前"}</small>
+                            <b>{total(list)} 分钟</b>
+                          </div>
+                          <div className="track">
+                            <div
+                              style={{
+                                width:
+                                  Math.min(
+                                    100,
+                                    (100 * total(list)) / (limit || 1),
+                                  ) + "%",
+                                background:
+                                  total(list) > limit
+                                    ? "#cc5637"
+                                    : j
+                                      ? "var(--green)"
+                                      : "var(--muted)",
+                              }}
+                            />
+                          </div>
+                          {!list.length && <small>无任务</small>}
+                          {list.map(({ task, minutes }) => (
+                            <div
+                              key={task.id}
+                              className={
+                                "ai-task " +
+                                (ids.has(task.id) ||
+                                ![next, old][j].some(
+                                  (x) => x.task.id === task.id,
+                                )
+                                  ? "ai-highlight"
+                                  : "")
+                              }
+                            >
+                              <span>
+                                {task.done ? "✓ " : ""}
+                                {task.title}
+                              </span>
+                              <span>{minutes} 分钟</span>
+                            </div>
+                          ))}
                         </div>
                       ))}
                     </div>
-                  ))}
-                </div>
-              </section>
-            ))}
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
       <div className="ai-block">
         <h3>
           <ListChecks />
-          逐项查看 · {rows.length}
+          {data.contentOnly ? "修改前后对比" : "逐项查看 · " + rows.length}
         </h3>
         <div className="ai-details">
           {rows.map((i) => (
-            <Detail key={i.id} i={i} before={before} after={after} />
+            <Detail
+              expanded={data.contentOnly}
+              key={i.id}
+              i={i}
+              before={before}
+              after={after}
+            />
           ))}
         </div>
       </div>

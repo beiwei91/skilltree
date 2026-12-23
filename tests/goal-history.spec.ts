@@ -26,7 +26,6 @@ test("独立路线加入目标后可以从快照还原合并前的子树", async
   await click("保存");
   await click("进入子树");
   await click("AI 优化路线");
-  await click("已有 AI 回复");
   await p
     .getByPlaceholder("粘贴 JSON 建议")
     .fill(

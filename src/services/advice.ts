@@ -12,6 +12,7 @@ export type Options = {
   days: number;
   task: string;
   onlyNew: boolean;
+  node?: string;
   goalMode?: boolean;
   goalId?: string;
 };
@@ -135,7 +136,65 @@ export function dayChanges(before: Data, after: Data, changed: Set<string>) {
     });
 }
 
+const contentKeys = [
+  "title",
+  "description",
+  "goal",
+  "details",
+  "minutes",
+  "stage",
+  "difficulty",
+  "category",
+  "tags",
+] as const;
+function selectedSkill(d: Data, o: Options) {
+  const n = find(d, o.node || "");
+  if (
+    o.intent !== "adjust" ||
+    !o.route ||
+    !n ||
+    n.deleted ||
+    n.kind !== "节点" ||
+    n.route !== o.route ||
+    find(d, o.route)?.deleted
+  )
+    throw Error("节点已变更，请重新选择。");
+  return n;
+}
+
 export function review(d: Data, input: unknown, opts: Options) {
+  if (opts.node) {
+    const n = selectedSkill(d, opts);
+    const { items } = plan.parse(input);
+    const p = items[0];
+    if (
+      items.length !== 1 ||
+      p.kind !== "节点" ||
+      p.id !== n.id ||
+      p.version !== n.version ||
+      (p.route !== undefined && p.route !== n.route)
+    )
+      throw Error("只能修改选中的节点。请检查节点 ID 和版本，或重新复制需求。");
+    const allowed = new Set<string>([
+      "id",
+      "kind",
+      "version",
+      "route",
+      ...contentKeys,
+    ]);
+    if (Object.keys(p).some((k) => !allowed.has(k)))
+      throw Error(
+        "单节点模式只允许修改学习内容、名称、分类、阶段、难度、标签和预计分钟。请移除其他字段。",
+      );
+    if (p.minutes === 0) throw Error("预计分钟需要大于零。");
+    if (!contentKeys.some((k) => p[k] !== undefined && p[k] !== n[k]))
+      throw Error("这份建议没有修改节点内容。");
+    return {
+      rows: [{ ...n, ...p }],
+      conflicts: [],
+      summary: "只更新当前节点，保留原有进度、连线与任务。",
+    };
+  }
   const scoped = opts.intent === "adjust" && !!opts.route;
   if (scoped && !active(d, "路线").some((r) => r.id === opts.route))
     throw Error("所选路线已变化。");
@@ -251,6 +310,24 @@ const instructions = {
     "按用户要求增量调整路线、节点、任务、项目或里程碑。只返回有变化的条目，更新沿用原 id 和 version。不改已完成条目、锁定日期或用户设置。",
 };
 export function makePrompt(d: Data, request: string, o: Options) {
+  if (o.node) {
+    const n = selectedSkill(d, o);
+    const ref = { kind: n.kind, id: n.id, version: n.version };
+    return (
+      "请按需求修改这一个技能节点。只返回一个 JSON 对象，保留 id、version、kind，只增加有变化的字段。minutes 为正整数分钟，其他字段为字符串，title 最长 240 字。不要返回进度、任务、依赖或其他节点。" +
+      JSON.stringify({
+        request,
+        current: {
+          ...ref,
+          ...Object.fromEntries(contentKeys.map((k) => [k, n[k]])),
+        },
+        format: {
+          schemaVersion: 1,
+          items: [{ ...ref, details: "修改后的学习步骤" }],
+        },
+      })
+    );
+  }
   const { budget, week, overrides, zone, goal, phases } = d.settings;
   const schedule = o.intent === "schedule";
   const scoped = o.intent === "adjust" && !!o.route;

@@ -145,3 +145,33 @@ test("AI 一次创建目标和多条路线，校验关联", () => {
   packet.items[2].goalId = "";
   expect(() => review(d, packet, o)).toThrow();
 });
+test("单节点提示不含相邻节点或任务，禁止越界、修改进度和过期回复", () => {
+  const d = fixture(),
+    o = { ...opts, node: "a" };
+  const a = find(d, "a")!;
+  a.details = "要优化的内容";
+  a.status = "已掌握";
+  a.progress = 100;
+  const prompt = makePrompt(d, "丰富练习", o);
+  expect(prompt).toContain(a.details);
+  for (const s of ["实践", "待办", "旧笔记", "其他内容"])
+    expect(prompt).not.toContain(s);
+  const p = { kind: "节点", id: "a", version: 1, details: "新内容" };
+  const check = (items: unknown[]) => review(d, { schemaVersion: 1, items }, o);
+  for (const bad of [
+    { id: "b" },
+    { version: 2 },
+    { progress: 10 },
+    { deps: [] },
+    { route: "s" },
+    { kind: "任务" },
+  ])
+    expect(() => check([{ ...p, ...bad }])).toThrow();
+  expect(() => check([p, { ...p, id: "b" }])).toThrow();
+  const { rows } = check([p]);
+  const after = simulate(d, rows, 3, [], true).after;
+  expect(after.items).toEqual(
+    d.items.map((i) => (i.id === "a" ? { ...i, details: "新内容" } : i)),
+  );
+  expect(after.pet).toEqual(d.pet);
+});

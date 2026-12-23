@@ -66,14 +66,43 @@ for (const mobile of [false, true])
       await expect(page.getByLabel("学习路线", { exact: true })).toHaveValue(
         "r",
       );
+      const dialog = page.getByRole("dialog");
+      await btn("AI 修改节点 光影基础").click();
+      await expect(dialog).toContainText("AI 修改节点 · 光影基础");
+      await dialog.getByLabel("描述需求").fill("增加步骤");
+      const reply = dialog.getByLabel("AI 回复", { exact: true });
+      const update = (id: string) =>
+        JSON.stringify({
+          schemaVersion: 1,
+          items: [{ kind: "节点", id, version: 1, details: "练习观察明暗" }],
+        });
+      await reply.fill(update("b"));
+      await btn("校验并预览").click();
+      await expect(dialog.getByRole("alert")).toContainText(
+        "只能修改选中的节点",
+      );
+      await reply.fill(update("a"));
+      await btn("校验并预览").click();
+      await expect(dialog.getByText("确认变更")).toBeVisible();
+      await expect(dialog.locator(".ai-detail")).toContainText("练习观察明暗");
+      await expect(dialog.locator(".ai-detail > div").first()).toBeVisible();
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await btn("返回修改").click();
+      await expect(reply).toHaveValue(update("a"));
+      await btn("校验并预览").click();
+      await btn("确认导入 1 项").click();
+      await expect(dialog).toHaveCount(0);
       await btn("AI 优化路线").click();
-      await expect(page.getByLabel("优化路线")).toHaveValue("r");
-      await btn("已有 AI 回复").click();
+      await expect(page.getByRole("dialog")).toContainText(
+        "AI 优化整棵树 · 光影练习",
+      );
       await page.getByLabel("AI 回复", { exact: true }).fill(
         JSON.stringify({
           schemaVersion: 1,
           items: [
-            { kind: "节点", title: "理解光线", id: "a", version: 1 },
+            { kind: "节点", title: "理解光线", id: "a", version: 2 },
             { kind: "节点", title: "室外实践", id: "b", version: 1 },
           ],
         }),
@@ -81,7 +110,7 @@ for (const mobile of [false, true])
       await btn("校验并预览").click();
       await page.getByRole("checkbox", { name: /室外实践/ }).uncheck();
       await btn("确认导入 1 项").click();
-      await btn("查看技能树").click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       const open = async (title: string) => {
         await page.getByPlaceholder("搜索并定位节点").fill(title);
         await page.getByPlaceholder("搜索并定位节点").press("Enter");

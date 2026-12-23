@@ -58,6 +58,13 @@ const modes = {
 };
 const steps = ["描述需求", "获取建议", "查看变化", "完成"];
 export function Assistant() {
+  return <Planner />;
+}
+export function Planner({
+  scope,
+}: {
+  scope?: { route: string; node?: string; close: () => void };
+}) {
   const { d, rev, routeDraft, focusId } = useApp();
   const scheduleRoute = active(d, "路线").find(
     (i) => "schedule:" + i.id === focusId,
@@ -67,14 +74,21 @@ export function Assistant() {
   const date = today(d.settings.zone);
   const [options, setOptions] = useState<Options>(() => ({
     ...defaultsFor(
-      scheduleRoute ? "schedule" : selectedRoute ? "adjust" : "create",
+      scope
+        ? "adjust"
+        : scheduleRoute
+          ? "schedule"
+          : selectedRoute
+            ? "adjust"
+            : "create",
       date,
     ),
-    route: scheduleRoute?.id || selectedRoute?.id || "",
-    goalMode: !!selectedGoal || focusId === "new-goal",
+    node: scope?.node,
+    route: scope?.route || scheduleRoute?.id || selectedRoute?.id || "",
+    goalMode: !scope && (!!selectedGoal || focusId === "new-goal"),
     goalId: selectedGoal?.id,
   }));
-  const [request, setRequest] = useState(routeDraft ?? ""),
+  const [request, setRequest] = useState(scope ? "" : (routeDraft ?? "")),
     [raw, setRaw] = useState(""),
     [error, setError] = useState("");
   const [step, setStep] = useState(0),
@@ -89,7 +103,8 @@ export function Assistant() {
   const configured = !!(d.settings.endpoint && d.settings.model);
   const end = options.start ? shift(options.start, options.days - 1) : "";
   useEffect(() => {
-    top.current?.scrollIntoView({ block: "start" });
+    if (scope) top.current?.closest("dialog")?.scrollTo(0, 0);
+    else top.current?.scrollIntoView({ block: "start" });
   }, [step]);
   function reset(intent: Intent) {
     setOptions(defaultsFor(intent, date));
@@ -114,7 +129,10 @@ export function Assistant() {
           (i: { id: string }) => !excluded.includes(i.id),
         );
       const { rows, conflicts, summary } = review(d, packet, options);
-      setData({ ...simulate(d, rows, rev, conflicts), summary });
+      setData({
+        ...simulate(d, rows, rev, conflicts, !!options.node),
+        summary,
+      });
       choose(
         options.intent === "adjust" && options.route && !summary
           ? { text, excluded }
@@ -172,8 +190,9 @@ export function Assistant() {
       setBusy(false);
     }
   }
-  const privacy =
-    options.intent === "create"
+  const privacy = options.node
+    ? "只附带当前节点的标识、版本及学习内容，不含其他节点、进度、任务或笔记。"
+    : options.intent === "create"
       ? options.goalId
         ? "包含本次需求、所选目标标识、日期、时区和格式说明。"
         : "仅使用本次需求、日期、时区和格式说明，不附带现有计划。"
@@ -189,63 +208,69 @@ export function Assistant() {
   const invalid = schedule && !options.start;
   return (
     <div className="stack ai" ref={top}>
-      <div className="row between wrap">
-        <h1>AI 规划助手</h1>
-        <div className="row wrap">
-          <button className="plain" onClick={() => go(9, "plan-files")}>
-            <FolderOpen />
-            数据管理
-          </button>
-          <button className="plain" onClick={() => go(9, "model-settings")}>
-            <Settings />
-            模型设置
-          </button>
-        </div>
-      </div>
-      {step === 0 ? (
-        <div className="ai-modes">
-          {(Object.keys(modes) as Intent[]).map((key) => {
-            const entry = modes[key],
-              Icon = entry.icon;
-            return (
-              <button
-                key={key}
-                aria-label={entry.title}
-                aria-pressed={key === options.intent}
-                onClick={() => {
-                  if (key !== options.intent) reset(key);
-                }}
-              >
-                <span className="ai-icon">
-                  <Icon />
-                </span>
-                <span>
-                  <strong>{entry.title}</strong>
-                  <small>{entry.desc}</small>
-                </span>
-                {key === options.intent && <Check />}
+      {!scope && (
+        <>
+          <div className="row between wrap">
+            <h1>AI 规划助手</h1>
+            <div className="row wrap">
+              <button className="plain" onClick={() => go(9, "plan-files")}>
+                <FolderOpen />
+                数据管理
               </button>
-            );
-          })}
-        </div>
-      ) : (
-        <h2>
-          <mode.icon />
-          {mode.title}
-        </h2>
+              <button className="plain" onClick={() => go(9, "model-settings")}>
+                <Settings />
+                模型设置
+              </button>
+            </div>
+          </div>
+          {step === 0 ? (
+            <div className="ai-modes">
+              {(Object.keys(modes) as Intent[]).map((key) => {
+                const entry = modes[key],
+                  Icon = entry.icon;
+                return (
+                  <button
+                    key={key}
+                    aria-label={entry.title}
+                    aria-pressed={key === options.intent}
+                    onClick={() => {
+                      if (key !== options.intent) reset(key);
+                    }}
+                  >
+                    <span className="ai-icon">
+                      <Icon />
+                    </span>
+                    <span>
+                      <strong>{entry.title}</strong>
+                      <small>{entry.desc}</small>
+                    </span>
+                    {key === options.intent && <Check />}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <h2>
+              <mode.icon />
+              {mode.title}
+            </h2>
+          )}
+        </>
       )}
-      <ol className="ai-steps">
-        {steps.map((label, index) => (
-          <li
-            key={label}
-            aria-current={index === step ? "step" : undefined}
-            className={index <= step ? "reached" : ""}
-          >
-            <span>{index < step ? <Check /> : index + 1}</span>
-            {label}
-          </li>
-        ))}
-      </ol>
+      {!scope && (
+        <ol className="ai-steps">
+          {steps.map((label, index) => (
+            <li
+              key={label}
+              aria-current={index === step ? "step" : undefined}
+              className={index <= step ? "reached" : ""}
+            >
+              <span>{index < step ? <Check /> : index + 1}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
+      )}
       {step === 0 && (
         <section className="card stack ai-form">
           <div className="row between wrap">
@@ -254,9 +279,11 @@ export function Assistant() {
               className="plain"
               onClick={() =>
                 setRequest(
-                  adjust && options.route
-                    ? "保留已掌握的技能，减少重复练习，补充一个实践节点，调整前置关系。不要改变每天的学习时长。"
-                    : mode.example,
+                  options.node
+                    ? "把这个技能的学习步骤写得更具体，增加一次动手练习和明确的验收标准。"
+                    : adjust && options.route
+                      ? "保留已掌握的技能，减少重复练习，补充一个实践节点，调整前置关系。不要改变每天的学习时长。"
+                      : mode.example,
                 )
               }
             >
@@ -295,7 +322,7 @@ export function Assistant() {
               </select>
             </label>
           )}
-          {adjust && (
+          {adjust && !scope && (
             <label>
               优化路线
               <select
@@ -355,7 +382,7 @@ export function Assistant() {
               </label>
             </div>
           )}
-          {adjust && (
+          {adjust && !scope && (
             <div className="duo">
               <label>
                 修改范围
@@ -391,12 +418,20 @@ export function Assistant() {
               </label>
             </div>
           )}
-          {adjust && options.route && (
+          {options.node ? (
             <p>
-              可以调整学习顺序、添加练习，或单独请求拆分、合并节点。已掌握的技能会保留。
+              只修改当前节点的名称、学习内容或预计时间。进度、前置关系和任务保持不变。
             </p>
+          ) : (
+            adjust &&
+            options.route && (
+              <p>
+                可以调整学习顺序、添加练习，或单独请求拆分、合并节点。已掌握的技能会保留。
+              </p>
+            )
           )}
           <textarea
+            disabled={busy}
             aria-label="描述需求"
             rows={4}
             value={request}
@@ -405,57 +440,65 @@ export function Assistant() {
               setFallback("");
             }}
             placeholder={
-              adjust && options.route
-                ? "哪里学起来不顺？例如，把入门节点拆成基础和实践两步。"
-                : mode.example
+              options.node
+                ? "例如，补充练习步骤，控制在 30 分钟内。"
+                : adjust && options.route
+                  ? "哪里学起来不顺？例如，把入门节点拆成基础和实践两步。"
+                  : mode.example
             }
           />
-          <small>
-            <ShieldCheck />
-            {schedule
-              ? "只新增所选日期内的任务" +
-                (end ? "，截至 " + end : "") +
-                "。已有任务保持不变。"
-              : options.goalMode
-                ? "只新增目标或子树，已有路线和进度不变。"
-                : adjust
-                  ? "按原条目更新，未提及的内容保持不变。"
-                  : "默认只新增路线和节点。创建后可单独安排每日任务。"}
-          </small>
-          <div className="row wrap between">
-            <button disabled={invalid} onClick={() => setStep(1)}>
-              已有 AI 回复
-            </button>
-            <button
-              className="primary"
-              disabled={!request.trim() || invalid}
-              onClick={() => setStep(1)}
-            >
-              下一步，获取建议
-              <ArrowRight />
-            </button>
-          </div>
+          {!scope && (
+            <small>
+              <ShieldCheck />
+              {schedule
+                ? "只新增所选日期内的任务" +
+                  (end ? "，截至 " + end : "") +
+                  "。已有任务保持不变。"
+                : options.goalMode
+                  ? "只新增目标或子树，已有路线和进度不变。"
+                  : adjust
+                    ? "按原条目更新，未提及的内容保持不变。"
+                    : "默认只新增路线和节点。创建后可单独安排每日任务。"}
+            </small>
+          )}
+          {!scope && (
+            <div className="row wrap between">
+              <button disabled={invalid} onClick={() => setStep(1)}>
+                已有 AI 回复
+              </button>
+              <button
+                className="primary"
+                disabled={!request.trim() || invalid}
+                onClick={() => setStep(1)}
+              >
+                下一步，获取建议
+                <ArrowRight />
+              </button>
+            </div>
+          )}
         </section>
       )}
-      {step === 1 && (
+      {(step === 1 || (scope && step === 0)) && (
         <section className="card stack ai-form">
-          <div className="row between wrap">
-            <h2>{request.trim() ? "获取 AI 建议" : "导入已有建议"}</h2>
-            <button
-              className="plain"
-              disabled={busy}
-              onClick={() => {
-                setStep(0);
-                setError("");
-              }}
-            >
-              <ChevronLeft />
-              返回需求
-            </button>
-          </div>
-          {request.trim() && (
+          {!scope && (
+            <div className="row between wrap">
+              <h2>{request.trim() ? "获取 AI 建议" : "导入已有建议"}</h2>
+              <button
+                className="plain"
+                disabled={busy}
+                onClick={() => {
+                  setStep(0);
+                  setError("");
+                }}
+              >
+                <ChevronLeft />
+                返回需求
+              </button>
+            </div>
+          )}
+          {(scope || request.trim()) && (
             <>
-              <div className="ai-request">{request}</div>
+              {!scope && <div className="ai-request">{request}</div>}
               <p>
                 点击「复制给 AI」，粘贴到 ChatGPT
                 等对话中。收到回复后，在下方粘贴完整建议或选择文件。
@@ -465,12 +508,16 @@ export function Assistant() {
                 {privacy} 不会自动发送。请先确认内容和接收方。
               </small>
               <div className="row wrap">
-                <button className="primary" disabled={busy} onClick={copy}>
+                <button
+                  className="primary"
+                  disabled={busy || !request.trim()}
+                  onClick={copy}
+                >
                   <Copy />
                   复制给 AI
                 </button>
                 {configured && (
-                  <button disabled={busy} onClick={send}>
+                  <button disabled={busy || !request.trim()} onClick={send}>
                     <Send />
                     {busy ? "处理中…" : "直接发送至 " + d.settings.model}
                   </button>
@@ -594,10 +641,10 @@ export function Assistant() {
             data={data}
             rev={rev}
             back={() => {
-              setStep(1);
+              setStep(scope ? 0 : 1);
               setData(undefined);
             }}
-            done={() => setStep(3)}
+            done={() => (scope ? scope.close() : setStep(3))}
           />
         </>
       )}

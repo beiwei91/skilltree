@@ -12,7 +12,15 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import dagre from "@dagrejs/dagre";
-import { useState, useMemo, useEffect } from "react";
+import { Planner } from "./Assistant";
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  useMemo,
+  useEffect,
+} from "react";
 import {
   Plus,
   Lock,
@@ -27,6 +35,62 @@ import {
 import { active, state, find, type Item, type Data } from "../models";
 import { Sparkles } from "lucide-react";
 import { go, set, useApp, change, save, add } from "../stores";
+const NodeEditContext = createContext<(node: Item) => void>(() => {});
+function NodeAI({ node }: { node: Item }) {
+  const open = useContext(NodeEditContext);
+  return (
+    <button
+      type="button"
+      className="node-ai nodrag nopan"
+      aria-label={"AI 修改节点 " + node.title}
+      title="AI 修改此节点"
+      onClick={(e) => {
+        e.stopPropagation();
+        open(node);
+      }}
+    >
+      <Sparkles />
+    </button>
+  );
+}
+function TreePlanner({ target, close }: { target: Item; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const node = target.kind === "节点";
+  const notice = useApp((s) => s.notice);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="tree-planner"
+      aria-labelledby="ai-scope"
+      onCancel={close}
+    >
+      <div className="row between planner-head">
+        <h2 id="ai-scope">
+          <Sparkles />
+          {node ? "AI 修改节点" : "AI 优化整棵树"} · {target.title}
+        </h2>
+        <button onClick={close}>关闭</button>
+      </div>
+      <Planner
+        scope={{
+          route: node ? target.route : target.id,
+          node: node ? target.id : undefined,
+          close,
+        }}
+      />
+      {notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
+    </dialog>
+  );
+}
 type Skill = Node<{ i: Item; status: string; branch: boolean }, "skill">;
 function Tile({ data: { i, status, branch } }: NodeProps<Skill>) {
   return (
@@ -47,18 +111,21 @@ function Tile({ data: { i, status, branch } }: NodeProps<Skill>) {
           {status} · {i.minutes} 分钟
         </small>
       </div>
-      {branch && (
-        <button
-          className="plain nodrag"
-          title="折叠或展开"
-          onClick={(e) => {
-            e.stopPropagation();
-            save({ ...i, collapsed: !i.collapsed });
-          }}
-        >
-          {i.collapsed ? <Plus /> : <Minus />}
-        </button>
-      )}
+      <div className="tile-tools">
+        <NodeAI node={i} />
+        {branch && (
+          <button
+            className="plain nodrag"
+            title="折叠或展开"
+            onClick={(e) => {
+              e.stopPropagation();
+              save({ ...i, collapsed: !i.collapsed });
+            }}
+          >
+            {i.collapsed ? <Plus /> : <Minus />}
+          </button>
+        )}
+      </div>
       <Handle type="source" position={Position.Right} />
     </div>
   );
@@ -119,6 +186,7 @@ function layout(d: Data, route: string, category: string, auto = false) {
   return { nodes, edges };
 }
 function Canvas() {
+  const [target, open] = useState<Item>();
   const { d, focusId } = useApp(),
     routes = active(d, "路线");
   const [rid, r] = useState(
@@ -160,151 +228,162 @@ function Canvas() {
       });
   }
   return (
-    <div className="stack">
-      <div className="row between wrap">
-        <h1>技能树</h1>
-        <div className="row">
-          <button onClick={() => add("路线")}>
-            <Plus />
-            路线
-          </button>
-          <button
-            className="primary"
-            disabled={!route}
-            onClick={() => add("节点", { route: key })}
-          >
-            <Plus />
-            添加节点
-          </button>
-        </div>
-      </div>
-      <div className="row wrap toolbar">
-        <select
-          aria-label="学习路线"
-          value={key}
-          onChange={(e) => {
-            r(e.target.value);
-            c("");
-            set({ focusId: "" });
-          }}
-        >
-          {routes.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.title}
-            </option>
-          ))}
-        </select>
-        {route && (
-          <button title="编辑路线" onClick={() => set({ edit: route })}>
-            <Pencil />
-          </button>
+    <NodeEditContext.Provider value={open}>
+      <div className="stack">
+        {target && (
+          <TreePlanner target={target} close={() => open(undefined)} />
         )}
-        <select value={category} onChange={(e) => c(e.target.value)}>
-          <option value="">全部分类</option>
-          {[...new Set(all.map((i) => i.category).filter(Boolean))].map((n) => (
-            <option key={n}>{n}</option>
-          ))}
-        </select>
-        <input
-          placeholder="搜索并定位节点"
-          onKeyDown={(e) => {
-            const i = all.find((i) => i.title.includes(q));
-            if (e.key === "Enter" && q && i) locate(i);
-          }}
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
-        <button onClick={() => l(!list)}>
-          <GitBranch />
-          {list ? "画布" : "列表"}
-        </button>
-        {!list && (
-          <>
+        <div className="row between wrap">
+          <h1>技能树</h1>
+          <div className="row">
+            <button onClick={() => add("路线")}>
+              <Plus />
+              路线
+            </button>
             <button
-              onClick={() =>
-                change(
-                  (d) =>
-                    layout(d, key, "", true).nodes.forEach((n) =>
-                      Object.assign(find(d, n.id)!, n.position),
-                    ),
-                  "自动布局",
-                )
-              }
+              className="primary"
+              disabled={!route}
+              onClick={() => add("节点", { route: key })}
             >
-              <Network />
-              自动布局
+              <Plus />
+              添加节点
             </button>
-            <button onClick={() => flow.fitView()}>
-              <Scan />
-              适应屏幕
-            </button>
-          </>
-        )}
-      </div>
-      {route && (
-        <div className="row wrap between tree-context">
-          <button className="plain" onClick={() => go(10, route.goalId)}>
-            {find(d, route.goalId || "")?.title || "独立路线 · 管理目标"}
-          </button>
-          {route.deps.length > 0 && (
-            <small>
-              前置路线 · {route.deps.map((id) => find(d, id)?.title).join("、")}
-            </small>
-          )}
-          <button onClick={() => go(8, key)}>
-            <Sparkles />
-            AI 优化路线
-          </button>
+          </div>
         </div>
-      )}
-      {route?.description && <small>{route.description}</small>}
-      {(q || list) && (
-        <section className="card">
-          {all
-            .filter(
-              (i) =>
-                i.title.toLowerCase().includes(q.toLowerCase()) &&
-                (q || !category || category === i.category),
-            )
-            .map((i) => (
-              <button key={i.id} className="line" onClick={() => locate(i)}>
-                {i.title}
-                <small>{state(d, i)}</small>
-              </button>
-            ))}
-        </section>
-      )}
-      {!list && (
-        <div className="canvas">
-          <ReactFlow<Skill>
-            nodes={nodes}
-            edges={graph.edges}
-            nodeTypes={types}
-            onNodesChange={onNodesChange}
-            onNodeClick={(_, n) => set({ edit: n.data.i })}
-            onNodeDragStop={(_, n) => save({ ...n.data.i, ...n.position })}
-            onConnect={({ source, target }) => {
-              const i = find(d, target);
-              if (i && source && !i.deps.includes(source))
-                save({ ...i, deps: [...i.deps, source] });
+        <div className="row wrap toolbar">
+          <select
+            aria-label="学习路线"
+            value={key}
+            onChange={(e) => {
+              r(e.target.value);
+              c("");
+              set({ focusId: "" });
             }}
-            deleteKeyCode={null}
-            onEdgeDoubleClick={(_, e) => {
-              const i = find(d, e.target)!;
-              if (confirm("移除此依赖？"))
-                save({ ...i, deps: i.deps.filter((id) => id !== e.source) });
-            }}
-            minZoom={0.04}
           >
-            <Background />
-            <Controls showInteractive={false} />
-          </ReactFlow>
+            {routes.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.title}
+              </option>
+            ))}
+          </select>
+          {route && (
+            <button title="编辑路线" onClick={() => set({ edit: route })}>
+              <Pencil />
+            </button>
+          )}
+          <select value={category} onChange={(e) => c(e.target.value)}>
+            <option value="">全部分类</option>
+            {[...new Set(all.map((i) => i.category).filter(Boolean))].map(
+              (n) => (
+                <option key={n}>{n}</option>
+              ),
+            )}
+          </select>
+          <input
+            placeholder="搜索并定位节点"
+            onKeyDown={(e) => {
+              const i = all.find((i) => i.title.includes(q));
+              if (e.key === "Enter" && q && i) locate(i);
+            }}
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+          <button onClick={() => l(!list)}>
+            <GitBranch />
+            {list ? "画布" : "列表"}
+          </button>
+          {!list && (
+            <>
+              <button
+                onClick={() =>
+                  change(
+                    (d) =>
+                      layout(d, key, "", true).nodes.forEach((n) =>
+                        Object.assign(find(d, n.id)!, n.position),
+                      ),
+                    "自动布局",
+                  )
+                }
+              >
+                <Network />
+                自动布局
+              </button>
+              <button onClick={() => flow.fitView()}>
+                <Scan />
+                适应屏幕
+              </button>
+            </>
+          )}
         </div>
-      )}
-      <small>
-        拖动节点右侧圆点连接前置关系，双击连线移除。也可在详情中选择前置节点。
-      </small>
-    </div>
+        {route && (
+          <div className="row wrap between tree-context">
+            <button className="plain" onClick={() => go(10, route.goalId)}>
+              {find(d, route.goalId || "")?.title || "独立路线 · 管理目标"}
+            </button>
+            {route.deps.length > 0 && (
+              <small>
+                前置路线 ·{" "}
+                {route.deps.map((id) => find(d, id)?.title).join("、")}
+              </small>
+            )}
+            <button onClick={() => open(route)}>
+              <Sparkles />
+              AI 优化路线
+            </button>
+          </div>
+        )}
+        {route?.description && <small>{route.description}</small>}
+        {(q || list) && (
+          <section className="card">
+            {all
+              .filter(
+                (i) =>
+                  i.title.toLowerCase().includes(q.toLowerCase()) &&
+                  (q || !category || category === i.category),
+              )
+              .map((i) => (
+                <div className="row" key={i.id}>
+                  <button className="line grow" onClick={() => locate(i)}>
+                    {i.title}
+                    <small>{state(d, i)}</small>
+                  </button>
+                  <NodeAI node={i} />
+                </div>
+              ))}
+          </section>
+        )}
+        {!list && (
+          <div className="canvas">
+            <ReactFlow<Skill>
+              nodes={nodes}
+              edges={graph.edges}
+              nodeTypes={types}
+              onNodesChange={onNodesChange}
+              onNodeClick={(_, n) => set({ edit: n.data.i })}
+              onNodeDragStop={(_, n) => save({ ...n.data.i, ...n.position })}
+              onConnect={({ source, target }) => {
+                const i = find(d, target);
+                if (i && source && !i.deps.includes(source))
+                  save({ ...i, deps: [...i.deps, source] });
+              }}
+              deleteKeyCode={null}
+              onEdgeDoubleClick={(_, e) => {
+                const i = find(d, e.target)!;
+                if (confirm("移除此依赖？"))
+                  save({ ...i, deps: i.deps.filter((id) => id !== e.source) });
+              }}
+              minZoom={0.04}
+            >
+              <Background />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </div>
+        )}
+        <small>
+          点击节点旁的星光按钮让 AI 修改该节点。拖动右侧圆点设置前置关系，双击连线移除。
+        </small>
+      </div>
+    </NodeEditContext.Provider>
   );
 }
 export function Tree() {

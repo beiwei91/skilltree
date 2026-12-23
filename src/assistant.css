@@ -328,3 +328,80 @@
     display: none;
   }
 }
+.tree-planner {
+  margin: 0 0 0 auto;
+  width: min(760px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  color: var(--text);
+  padding: 0 18px 32px;
+  border: none;
+}
+.tree-planner::backdrop {
+  background: #0f24355e;
+}
+.tree-planner .planner-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg);
+  padding: 18px 0;
+}
+.tree-planner .planner-head h2 {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  max-height: 6em;
+  overflow: auto;
+}
+.tree-planner .planner-head button {
+  flex: none;
+}
+.tree-planner .ai,
+.tree-planner .ai-form {
+  gap: 14px;
+}
+.tree-planner .ai-form {
+  padding: 18px;
+}
+.tree-planner .ai-form + .ai-form {
+  margin-top: 0;
+}
+.tile-tools {
+  display: grid;
+  flex: none;
+  gap: 2px;
+}
+.tile .tile-tools button,
+.node-ai {
+  width: 32px;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  color: var(--green);
+}
+.node-ai {
+  background: var(--mint);
+  border: 0;
+  flex: none;
+}
+.tile .tile-tools button:hover,
+.node-ai:hover {
+  background: var(--green);
+  color: var(--card);
+}
+@media (max-width: 600px) {
+  .tree-planner {
+    padding: 0 10px 24px;
+  }
+  .tree-planner .ai-form {
+    padding: 14px;
+  }
+  .node-ai {
+    width: 38px;
+    height: 38px;
+  }
+}
