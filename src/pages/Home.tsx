@@ -78,7 +78,7 @@ export function Home() {
     .filter((i) => !i.done && !find(d, i.project)?.deleted)
     .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"))[0];
   return (
-    <div className="stack">
+    <div className="stack overview">
       <div className="row between">
         <h1>学习总览</h1>
         <span className="muted row">
@@ -86,7 +86,7 @@ export function Home() {
           {format(dt, "yyyy年M月d日")} · 星期{weekdays[dt.getDay()]}
         </span>
       </div>
-      <div className="hero">
+      <div className={s.pet ? "hero with-pet" : "hero"}>
         {s.game ? (
           <Expedition />
         ) : (
@@ -241,7 +241,11 @@ export function Home() {
       )}
       <div className="columns">
         <div className="stack">
-          <section className="card">
+          <section
+            className={
+              tasks.length ? "card today-tasks" : "card today-tasks empty-day"
+            }
+          >
             <div className="row between">
               <h2>
                 <ListChecks />
@@ -265,6 +269,7 @@ export function Home() {
                 {["全部", "待完成", "已完成"].map((l) => (
                   <button
                     key={l}
+                    aria-pressed={filter === l}
                     className={filter === l ? "soft" : "plain"}
                     onClick={() => f(l)}
                   >
@@ -300,7 +305,7 @@ export function Home() {
               </button>
             )}
             {!tasks.length && (
-              <p>
+              <p className="empty-message">
                 {s.pause ? "恢复后继续学习" : "今天没有安排，享受一点空闲吧。"}
               </p>
             )}

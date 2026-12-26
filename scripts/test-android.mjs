@@ -15,6 +15,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
+    isMobile: true,
   });
   page.setDefaultTimeout(10000);
   page.on("pageerror", (error) => {
@@ -35,14 +36,75 @@ try {
     await route.fulfill({ contentType, body: await file.async("nodebuffer") });
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  let checks = 0;
+  const url =
+    "https://github.com/beiwei91/skilltree/releases/download/android-v9.8.7/SkillTree-9.8.7-android.apk";
+  await page.route(
+    "https://api.github.com/repos/beiwei91/skilltree/releases?**",
+    (route) => {
+      checks++;
+      return route.fulfill({
+        json: [
+          {
+            tag_name: "android-v9.8.7",
+            draft: false,
+            prerelease: false,
+            body: "测试版本",
+            assets: [{ state: "uploaded", browser_download_url: url }],
+          },
+        ],
+      });
+    },
+  );
   await page.goto(origin + "/index.html");
+  const later = button("稍后再说");
+  await later.waitFor();
+  assert.equal(
+    await page.getByRole("link", { name: "下载 APK" }).getAttribute("href"),
+    url,
+  );
+  await later.click();
+  const cdp = await page.context().newCDPSession(page);
+  async function pinch(target) {
+    await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = await target.boundingBox();
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    for (let i = 0; i < 9; i++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: i ? "touchMove" : "touchStart",
+        touchPoints: [-1, 1].map((sign, id) => ({
+          id,
+          x: x + sign * (24 + i * 7),
+          y,
+        })),
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    assert.equal(await page.evaluate(() => visualViewport.scale), 1);
+  }
+  await pinch(page.locator(".hero"));
+  assert.equal(checks, 1);
   await button("专注模式").click();
   await button("冒险模式").waitFor();
   await page.reload();
+  await later.click();
   await button("冒险模式").waitFor();
   await button("更多").click();
   await button("设置").click();
   await page.getByText(/数据只保存在本机应用内/).waitFor();
+  await button("检查更新").click();
+  await later.click();
+  assert.equal(checks, 3);
   await page.evaluate(() => {
     const { port1, port2 } = new MessageChannel();
     window.dispatchEvent(
@@ -76,7 +138,36 @@ try {
       buffer: Buffer.from(JSON.stringify(backup)),
     });
   await button("专注模式").waitFor();
-  console.log("APK assets, local persistence, export and restore passed");
+  await page.locator("footer").getByText("总览").click();
+  await button("将多条路线组合成一个学习目标").click();
+  await button("新建目标").click();
+  await page.getByLabel("目标名称").fill("手势测试目标");
+  await button("保存目标").click();
+  await button("新建子树").click();
+  await page.getByLabel("名称", { exact: true }).fill("手势测试路线");
+  await button("保存").click();
+  const map = page.locator(".map-window");
+  await map.waitFor();
+  const before = await map.locator(":scope > div").boundingBox();
+  await pinch(map);
+  assert.ok(
+    (await map.locator(":scope > div").boundingBox()).width > before.width,
+    "map zoom",
+  );
+  await page.locator("footer").getByText("技能树").click();
+  await button("画布").click();
+  const canvas = page.locator(".react-flow__pane");
+  await canvas.waitFor();
+  const treeScale = () =>
+    page
+      .locator(".react-flow__viewport")
+      .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+  const initial = await treeScale();
+  await pinch(canvas);
+  assert.ok((await treeScale()) > initial, "tree zoom");
+  console.log(
+    "APK startup/manual updates, gestures, local persistence, export and restore passed",
+  );
 } finally {
   await browser.close();
 }

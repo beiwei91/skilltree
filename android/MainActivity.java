@@ -39,6 +39,11 @@ public final class MainActivity extends Activity {
         }
         setContentView(root);
         WebSettings settings = web.getSettings();
+        // Keep the app frame fixed. Graphs handle their own touch gestures.
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setDomStorageEnabled(true);

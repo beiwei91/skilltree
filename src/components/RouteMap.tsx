@@ -72,6 +72,12 @@ export function RouteMap({ goal, routes }: { goal: Item; routes: Item[] }) {
     id = useId();
   const graph = useMemo(() => layout(goal, routes), [goal, routes]);
   const viewport = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+  } | null>(null);
   const [width, resize] = useState(0),
     [zoom, setZoom] = useState<number>();
   const scale = zoom ?? Math.min(1, Math.max(0.78, width / graph.width));
@@ -83,8 +89,61 @@ export function RouteMap({ goal, routes }: { goal: Item; routes: Item[] }) {
   }, []);
   useLayoutEffect(() => {
     const el = viewport.current!;
+    const point = anchor.current;
+    if (point) {
+      const margin = Math.max(0, (el.clientWidth - graph.width * scale) / 2);
+      el.scrollLeft = margin + point.x * scale - point.left;
+      el.scrollTop = point.y * scale - point.top;
+      anchor.current = null;
+      return;
+    }
     el.scrollLeft = Math.max(0, graph.nodes[0].x * scale - width / 2);
-  }, [scale, width, graph.nodes[0].x]);
+  }, [scale, width, graph.width, graph.nodes[0].x]);
+  useLayoutEffect(() => {
+    if (import.meta.env.MODE !== "android") return;
+    const el = viewport.current!;
+    let previous = 0;
+    const distance = (touches: TouchList) =>
+      Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY,
+      );
+    function reset(event: TouchEvent) {
+      previous = event.touches.length === 2 ? distance(event.touches) : 0;
+    }
+    function pinch(event: TouchEvent) {
+      const touches = event.touches;
+      if (touches.length !== 2 || !previous) return;
+      if (event.cancelable) event.preventDefault();
+      const span = distance(touches);
+      const rect = el.getBoundingClientRect();
+      const graphRect = el.firstElementChild!.getBoundingClientRect();
+      const current = graphRect.width / graph.width;
+      const next = Math.min(1.5, Math.max(0.3, (current * span) / previous));
+      previous = span;
+      if (Math.abs(next - current) < 0.0001) return;
+      // Keep the graph point between the fingers stationary while scaling.
+      const x = (touches[0].clientX + touches[1].clientX) / 2;
+      const y = (touches[0].clientY + touches[1].clientY) / 2;
+      anchor.current = {
+        x: (x - graphRect.left) / current,
+        y: (y - graphRect.top) / current,
+        left: x - rect.left - el.clientLeft,
+        top: y - graphRect.top - el.scrollTop,
+      };
+      setZoom(next);
+    }
+    el.addEventListener("touchstart", reset);
+    el.addEventListener("touchmove", pinch, { passive: false });
+    el.addEventListener("touchend", reset);
+    el.addEventListener("touchcancel", reset);
+    return () => {
+      el.removeEventListener("touchstart", reset);
+      el.removeEventListener("touchmove", pinch);
+      el.removeEventListener("touchend", reset);
+      el.removeEventListener("touchcancel", reset);
+    };
+  }, [graph.width]);
   const Icon = d.settings.game ? Compass : Network;
   return (
     <section className="card route-map" aria-label="目标路线图">

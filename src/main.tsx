@@ -28,6 +28,8 @@ import { Home } from "./pages/Home";
 import { Tree } from "./pages/Tree";
 import { Plan } from "./pages/Plan";
 import { Library } from "./pages/Library";
+import { UpdatePrompt } from "./components/DesktopUpdate";
+import { android } from "./services/files";
 import { Settings } from "./pages/Settings";
 import { TimerPage, useAlarm } from "./pages/Timer";
 import { Companion } from "./components/Pet";
@@ -38,6 +40,9 @@ import "./workspace.css";
 import "./goals.css";
 import { Assistant } from "./pages/Assistant";
 import "./adventure.css";
+import "./mobile.css";
+if (import.meta.env.MODE === "android")
+  document.documentElement.classList.add("android");
 const names = [
   "总览",
   "技能树",
@@ -174,7 +179,14 @@ function App() {
               {s.game ? "冒险营地" : "我的空间"}
             </span>
             <ChevronRight className="desktop" />
-            {names[page]}
+            {page === 0 ? (
+              <>
+                <span className="mobile">SkillTree</span>
+                <span className="desktop">总览</span>
+              </>
+            ) : (
+              names[page]
+            )}
           </div>
           <div className="row">
             {d.timer && (
@@ -222,6 +234,7 @@ function App() {
           更多
         </button>
       </footer>
+      {(desktop || android) && <UpdatePrompt />}
       {edit && <Editor key={edit.id} initial={edit} />}
       {notice && (
         <div role="status" className="toast">

@@ -1,8 +1,19 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig(({ mode }) => ({
+  define:
+    mode === "android"
+      ? {
+          "import.meta.env.VITE_APK_VERSION": JSON.stringify(
+            readFileSync("android/AndroidManifest.xml", "utf8").match(
+              /android:versionName="([\d.]+)"/,
+            )![1],
+          ),
+        }
+      : {},
   build: {
     outDir:
       mode === "android"
@@ -29,6 +40,15 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwind(),
+    mode === "android" && {
+      name: "android-viewport",
+      transformIndexHtml(html) {
+        return html.replace(
+          "initial-scale=1.0",
+          "initial-scale=1.0, minimum-scale=1, maximum-scale=1, user-scalable=no",
+        );
+      },
+    },
     mode !== "desktop" &&
       mode !== "android" &&
       VitePWA({

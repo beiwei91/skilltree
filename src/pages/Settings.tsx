@@ -72,7 +72,7 @@ export function Settings() {
   return (
     <div className="stack">
       <h1>设置</h1>
-      {desktop && <DesktopUpdate />}
+      {(desktop || android) && <DesktopUpdate />}
       <section className="card stack">
         <h2>个人偏好</h2>
         <div className="duo">

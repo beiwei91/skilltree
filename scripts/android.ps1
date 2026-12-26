@@ -7,9 +7,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location "$PSScriptRoot\.."
-$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
 [xml]$manifest = Get-Content android/AndroidManifest.xml -Raw
-if ($manifest.manifest.versionName -ne $version) { throw 'Android version mismatch' }
+$version = $manifest.manifest.versionName
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Android version' }
 $jar = (Resolve-Path "$Platform\android.jar").Path
 $work = (New-Item -ItemType Directory "release/android-$version/$([guid]::NewGuid())").FullName
 $apk = "$work\SkillTree-$version-android.apk"

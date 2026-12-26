@@ -1,4 +1,3 @@
-import { getVersion } from "@tauri-apps/api/app";
 import {
   describeDownload,
   type TransferProgress,
@@ -7,46 +6,55 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { Download, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { change } from "../stores";
+import { checkUpdates, useUpdates } from "../stores/updates";
+import { android } from "../services/files";
+import { apkUrl, releasesPage } from "../services/releases";
 
-type Release = { version: string; notes?: string };
-export function DesktopUpdate() {
-  const [version, setVersion] = useState("");
-  const [release, setRelease] = useState<Release | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [transfer, setTransfer] = useState<TransferProgress>({});
+const set = useUpdates.setState;
+function dismiss() {
+  set({ prompt: false });
+}
+
+export function UpdatePrompt() {
+  const { release, prompt, version } = useUpdates();
+  const [transfer, setTransfer] = useState<TransferProgress | null>(null);
+  const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
-    getVersion()
-      .then(setVersion)
-      .catch(() => setMessage("无法读取桌面版本"));
+    const check = () => {
+      if (!document.hidden && navigator.onLine) void checkUpdates(true);
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", check);
+    const timer = window.setInterval(check, 6 * 3600000);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", check);
+      clearInterval(timer);
+    };
   }, []);
+  useEffect(() => {
+    if (!prompt) return;
+    const show = () => {
+      if (prompt && !document.hidden && !dialog.current?.open)
+        dialog.current?.showModal();
+    };
+    show();
+    document.addEventListener("visibilitychange", show);
+    return () => document.removeEventListener("visibilitychange", show);
+  }, [prompt]);
 
-  async function check() {
-    setBusy(true);
-    setMessage("正在连接 GitHub…");
-    setRelease(null);
-    try {
-      const progress = new Channel<{ attempt: number; api: boolean }>();
-      progress.onmessage = ({ attempt, api }) =>
-        setMessage(
-          attempt
-            ? `正在第 ${attempt}/3 次重试，${api ? "使用 GitHub 备用通道" : "重新连接 GitHub"}…`
-            : "正在检查新版本…",
-        );
-      const next = await invoke<Release | null>("check_update", { progress });
-      setRelease(next);
-      setMessage(next ? "发现新版本 " + next.version : "已是最新版本");
-    } catch (error) {
-      setMessage(String(error));
-    } finally {
-      setBusy(false);
-    }
+  function closePrompt() {
+    if (error) set({ release: null });
+    setError("");
+    dismiss();
   }
-
   async function install() {
     if (
       !release ||
+      android ||
       !confirm(
         "将下载并安装 SkillTree " +
           release.version +
@@ -54,75 +62,128 @@ export function DesktopUpdate() {
       )
     )
       return;
-    setBusy(true);
+    set({ busy: true });
     setTransfer({});
-    dialog.current?.showModal();
     try {
       if (!(await change(() => {}, "桌面更新前")))
         throw Error("无法保存更新前的副本，已取消安装。请检查磁盘空间。");
       const progress = new Channel<TransferProgress>();
       progress.onmessage = setTransfer;
       await invoke("install_update", { version: release.version, progress });
-      setMessage("安装程序已启动");
-    } catch (error) {
-      setMessage(String(error));
+      set({ message: "安装程序已启动", prompt: false, release: null });
+    } catch (e) {
+      setError(String(e));
+      set({ message: String(e) });
     } finally {
-      dialog.current?.close();
-      setRelease(null);
-      setBusy(false);
+      setTransfer(null);
+      set({ busy: false });
     }
   }
+
+  if (!prompt || !release) return null;
+  return (
+    <dialog
+      className="update-dialog"
+      ref={dialog}
+      aria-labelledby="update-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!transfer) closePrompt();
+      }}
+      onClose={closePrompt}
+    >
+      {transfer ? (
+        <>
+          <h2 id="update-title">正在更新 SkillTree</h2>
+          <p role="status">{describeDownload(transfer)}</p>
+          <progress
+            aria-label="正在更新"
+            max={transfer.total || 1}
+            value={transfer.total ? transfer.bytes : undefined}
+          />
+          <small>请保持应用打开，安装完成后会自动重启。</small>
+        </>
+      ) : (
+        <>
+          <h2 id="update-title">发现新版本 {release.version}</h2>
+          <small>
+            {android ? "Android" : "Windows"} · 当前版本 {version}
+          </small>
+          {release.notes && <p className="release-notes">{release.notes}</p>}
+          <p>
+            {android
+              ? "将用浏览器下载 APK。请打开安装包覆盖安装，保留原应用和学习记录。"
+              : "更新前会保存本地快照。请先保存编辑，安装完成后应用会重启。"}
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className="row between wrap">
+            <button onClick={closePrompt}>{error ? "关闭" : "稍后再说"}</button>
+            {android ? (
+              <a
+                className="primary"
+                href={apkUrl(release.version)}
+                onClick={dismiss}
+              >
+                <Download />
+                下载 APK
+              </a>
+            ) : (
+              !error && (
+                <button className="primary" onClick={install}>
+                  <Download />
+                  下载并安装 {release.version}
+                </button>
+              )
+            )}
+          </div>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+export function DesktopUpdate() {
+  const { version, busy, message, release } = useUpdates();
   return (
     <section className="card stack">
       <div className="row between wrap">
         <h2>
-          软件更新 <span className="badge">当前版本 {version}</span>
+          软件更新{" "}
+          {version && <span className="badge">当前版本 {version}</span>}
         </h2>
-        <button className="soft" disabled={busy || !version} onClick={check}>
+        <button className="soft" disabled={busy} onClick={() => checkUpdates()}>
           <RefreshCw />
           检查更新
         </button>
       </div>
       <div className="row between wrap">
-        <small>
-          确认更新后，应用会先保存一份本地副本，安装完成后自动重启。
-        </small>
-        <button
-          className="plain"
-          disabled={busy}
-          onClick={() =>
-            invoke("open_releases").catch((e) => setMessage(String(e)))
-          }
-        >
-          去 GitHub 手动下载 ↗
-        </button>
+        <small>启动时自动检查 GitHub 正式版，经你确认后才会下载。</small>
+        {android ? (
+          <a className="plain" href={releasesPage}>
+            去 GitHub 手动下载 ↗
+          </a>
+        ) : (
+          <button
+            className="plain"
+            disabled={busy}
+            onClick={() =>
+              invoke("open_releases").catch((e) => set({ message: String(e) }))
+            }
+          >
+            去 GitHub 手动下载 ↗
+          </button>
+        )}
       </div>
       {message && <div role="status">{message}</div>}
       {release && (
-        <>
-          {release.notes && (
-            <p style={{ whiteSpace: "pre-wrap" }}>{release.notes}</p>
-          )}
-          <button className="primary" disabled={busy} onClick={install}>
-            <Download />
-            下载并安装 {release.version}
-          </button>
-        </>
+        <button
+          className="primary"
+          disabled={busy}
+          onClick={() => set({ prompt: true })}
+        >
+          查看更新 {release.version}
+        </button>
       )}
-      <dialog
-        className="update-dialog"
-        ref={dialog}
-        onCancel={(e) => e.preventDefault()}
-      >
-        <h2>正在更新 SkillTree</h2>
-        <p role="status">{describeDownload(transfer)}</p>
-        <progress
-          aria-label="正在更新"
-          max={transfer.total || 1}
-          value={transfer.total ? transfer.bytes : undefined}
-        />
-        <small>请保持应用打开，安装完成后会自动重启。</small>
-      </dialog>
     </section>
   );
 }

@@ -43,6 +43,8 @@ exports/
 /release/
 !/src-tauri/tauri.conf.json
 
+/.codex-attachments/
+
 # Android
 /android-dist/
 *.apk

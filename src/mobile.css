@@ -1,0 +1,227 @@
+html.android {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+html.android button {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+html.android button:active:not(:disabled) {
+  opacity: 0.76;
+}
+@media (max-width: 600px) {
+  .app .content {
+    padding: 12px 14px 84px;
+  }
+  .app header {
+    padding-inline: 14px 9px;
+  }
+  header > .row:first-child {
+    font-weight: 650;
+    gap: 8px;
+  }
+  header button.plain {
+    width: 40px;
+    min-height: 40px;
+  }
+  header:has(.soft) > .row:first-child {
+    white-space: nowrap;
+    font-size: 12px;
+    flex-shrink: 1;
+  }
+  header:has(.soft) > .row:last-child {
+    flex-shrink: 0;
+  }
+  header .soft {
+    min-height: 36px;
+    padding-inline: 9px;
+  }
+  header .mode {
+    padding-inline: 11px;
+    min-height: 36px;
+  }
+  footer {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding-inline: 6px;
+    height: 64px;
+  }
+  footer button {
+    padding: 6px 0;
+    margin-inline: 2px;
+    font-size: 12px;
+    border-radius: 13px;
+  }
+  footer svg.lucide {
+    width: 21px;
+    height: 21px;
+  }
+  .overview,
+  .overview .goal-grid {
+    gap: 12px;
+  }
+  .overview > .between {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .overview > .between .muted {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .overview > .between svg {
+    width: 15px;
+  }
+  .app:not(.game) .hero {
+    padding: 15px 16px 16px;
+    --muted: #41665f;
+  }
+  .app.dark:not(.game) .hero {
+    --muted: #b9ded5;
+  }
+  .app:not(.game) .land {
+    inset: 0 0 auto auto;
+    height: 86px;
+    width: 75%;
+    mask-image: none;
+    filter: none;
+  }
+  .app:not(.game) .land > svg {
+    mask-image:
+      linear-gradient(to left, #000, transparent 90%),
+      linear-gradient(to top, transparent, #000 36%);
+    mask-composite: intersect;
+  }
+  .app:not(.game) .land .robot {
+    width: 52px;
+    right: 15px;
+    bottom: 16px;
+  }
+  .app:not(.game) .with-pet h2 {
+    margin-right: 60px;
+  }
+  .overview .hero h2 {
+    font-size: 19px;
+    line-height: 1.4;
+    margin-block: 4px 16px;
+  }
+  .overview .hero .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin-bottom: 14px;
+  }
+  .overview .hero .metrics > div {
+    padding: 0 0 0 clamp(6px, 3vw, 16px);
+  }
+  .overview .hero .metrics > div:first-child {
+    padding: 0;
+  }
+  .metrics small {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .metrics strong {
+    font-size: 21px;
+  }
+  .overview .hero .relative > .row:last-child {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 10px;
+  }
+  .overview .hero .relative button {
+    margin: 0;
+    padding-inline: 4px;
+    min-height: 44px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  .overview .hero .plain {
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  }
+  .overview .goal-entry {
+    padding: 14px;
+    gap: 9px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+  .goal-entry .track {
+    height: 5px;
+  }
+  .goal-entry > b {
+    color: var(--green);
+    font-size: 16px;
+  }
+  .today-tasks > .between:first-child > button,
+  .today-tasks > .stack > button,
+  .today-tasks .centerLink {
+    min-height: 42px;
+    border-radius: 11px;
+  }
+  .today-tasks {
+    display: flex;
+    flex-direction: column;
+  }
+  .today-tasks > .track {
+    margin: 12px 0;
+    height: 5px;
+  }
+  .today-tasks .task-filters {
+    gap: 8px;
+    margin: 0 0 12px;
+  }
+  .task-filters > .row {
+    background: var(--bg);
+    padding: 3px;
+    gap: 2px;
+    border-radius: 11px;
+    flex: 1 0 100%;
+  }
+  .task-filters button {
+    flex: 1;
+    min-height: 38px;
+    padding: 4px;
+  }
+  .task-filters button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--green);
+    box-shadow: 0 1px 4px #1227331a;
+    font-weight: 650;
+  }
+  .empty-day > .track,
+  .empty-day .task-filters > .row {
+    display: none;
+  }
+  .empty-day .task-filters {
+    margin: 4px 0 12px;
+  }
+  .empty-day > .stack,
+  .empty-day .centerLink {
+    order: 1;
+  }
+  .task-filters .danger {
+    color: #ad382c;
+  }
+  .dark .task-filters .danger {
+    color: #ff9f94;
+  }
+  .today-tasks .centerLink {
+    margin-top: 6px;
+  }
+  .empty-message {
+    margin: 0 0 12px;
+  }
+}
+@media (max-width: 360px) {
+  header:has(.soft) img.mobile,
+  header .soft svg,
+  .overview .metrics small svg,
+  header .mode svg {
+    display: none;
+  }
+  .today-tasks h2 {
+    gap: 5px;
+  }
+  .today-tasks > .between:first-child > button {
+    padding-inline: 8px;
+  }
+}

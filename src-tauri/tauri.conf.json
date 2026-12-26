@@ -1,6 +1,6 @@
 {
   "productName": "SkillTree",
-  "version": "2.1.2",
+  "version": "2.1.4",
   "identifier": "com.beiwei91.skilltree",
   "build": {
     "frontendDist": "../desktop-dist",

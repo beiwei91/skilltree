@@ -196,3 +196,18 @@
     gap: 6px;
   }
 }
+
+.update-dialog .release-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 32dvh;
+  overflow: auto;
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+}
+.update-dialog .row > * {
+  min-height: 44px;
+}
