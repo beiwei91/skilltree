@@ -3,6 +3,8 @@ for (const mobile of [false, true])
   test(
     "目标与结构调整 " + (mobile ? "手机冒险" : "桌面专注"),
     async ({ page }, info) => {
+      // 自选任务与后续调整共用一个有容量的学习日。
+      await page.clock.install({ time: new Date("2026-12-23T10:00:00+08:00") });
       await page.setViewportSize(
         mobile ? { width: 360, height: 740 } : { width: 1280, height: 820 },
       );

@@ -59,6 +59,8 @@ test("替换离线缓存后保留数据", async ({ page: p }) => {
   }
 });
 test("Excel 导出、编辑与合并", async ({ page: p }, info) => {
+  // 在默认学习日导入当天的任务。
+  await p.clock.install({ time: new Date("2026-12-23T10:00:00+08:00") });
   await p.goto("/");
   await p.getByText("添加任务").click();
   await p.getByLabel("名称", { exact: true }).fill("表格任务");

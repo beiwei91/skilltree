@@ -12,6 +12,7 @@
     "e2e": "playwright test",
     "schema": "tsx scripts/schema.ts",
     "build:desktop": "tsc && vite build --mode desktop",
+    "build:android": "tsc && vite build --mode android",
     "desktop": "tauri build --bundles nsis"
   },
   "dependencies": {
@@ -43,6 +44,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "eslint": "^9.39.4",
+    "jszip": "^3.10.2",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "5.9",

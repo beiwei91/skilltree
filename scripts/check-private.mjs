@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const forbidden =
-  /(^|\/)(local-data|private|backups|exports|skilltree-public|dist|desktop-dist|release|\.desktop-tools|src-tauri\/target|src-tauri\/gen|src\/data\/templates)(\/|$)|(^|\/)\.env(\.|$)|\.(?:xlsx?|zip|sqlite\d*|db|csv|bak|pem|key|jsonl)$/i;
+  /(^|\/)(local-data|private|backups|exports|skilltree-public|dist|android-dist|desktop-dist|release|\.desktop-tools|src-tauri\/target|src-tauri\/gen|src\/data\/templates)(\/|$)|(^|\/)\.env(\.|$)|\.(?:xlsx?|zip|sqlite\d*|db|csv|bak|pem|key|jsonl|apk|idsig|jks|keystore|p12|dpapi)$/i;
 const allowedJSON = new Set([
   "package.json",
   "package-lock.json",

@@ -169,6 +169,8 @@ for (const mobile of [false, true]) {
   test(
     "首页引导创建第一条路线 · " + (mobile ? "手机冒险" : "桌面专注"),
     async ({ page: p }) => {
+      // 独立练习占用当天容量，固定在默认学习日，避免周末触发休息日冲突。
+      await p.clock.install({ time: new Date("2026-12-23T10:00:00+08:00") });
       await p.goto("/");
       if (mobile) {
         await p.setViewportSize({ width: 360, height: 800 });

@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { type Config, validate, today, type Data, find } from "../models";
 import { useApp, change, toast, get } from "../stores";
 import { desktop, repo, type Snapshot } from "../repositories";
-import { json } from "../services/files";
+import { android, json } from "../services/files";
 import { Transfer } from "../components/Transfer";
 import { weekdays } from "./Home";
 export function Settings() {
@@ -194,14 +194,16 @@ export function Settings() {
         <p>
           {desktop
             ? "学习数据保存在这台电脑上，与网页版分开。换电脑时，先点「完整 JSON 备份」导出文件，再在另一台电脑上点「完整恢复」。"
-            : "学习数据保存在当前浏览器中。清理网站数据前，请先导出完整备份。"}
+            : android
+              ? "数据只保存在本机应用内。卸载或清除应用数据前，请先导出完整备份。"
+              : "学习数据保存在当前浏览器中。清理网站数据前，请先导出完整备份。"}
           「创建快照」只在本机保存一个可还原的历史版本，不会导出文件。
         </p>
         {Date.now() - s.backup > 604800000 && <b>建议现在导出一份独立备份。</b>}
         <div className="row wrap">
           <button
-            onClick={() => {
-              json("SkillTree-" + today(), d);
+            onClick={async () => {
+              if (!(await json("SkillTree-" + today(), d))) return;
               change((x) => {
                 x.settings.backup = Date.now();
               });

@@ -42,3 +42,12 @@ exports/
 /desktop-dist/
 /release/
 !/src-tauri/tauri.conf.json
+
+# Android
+/android-dist/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.dpapi

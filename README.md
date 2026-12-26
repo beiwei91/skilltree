@@ -4,6 +4,18 @@
 
 个人学习规划工具。Windows 桌面版和 Web 版共用 React + TypeScript + Vite 界面。运行、规划、记笔记和备份均不要求登录或 AI 密钥。
 
+## Android 手机端
+
+[下载 SkillTree 2.1.2 APK](https://github.com/beiwei91/skilltree/releases/download/android-v2.1.2/SkillTree-2.1.2-android.apk) · [发布说明与 SHA256](https://github.com/beiwei91/skilltree/releases/tag/android-v2.1.2)
+
+支持 Android 8.0 及以上，需较新的 Android System WebView。内置离线页面，首次使用无需连接电脑。数据保存在应用内的 IndexedDB，与 Web、Windows 分开。迁移请使用完整 JSON 备份。清除应用数据或卸载前请另存备份。
+
+### Android 构建与发布
+
+使用 PowerShell 7.4+、JDK 17+、Android SDK Platform 35 与 Build Tools 35.0.0。安装 npm 依赖并设置 ANDROID_HOME 后，运行 `npm.cmd run build:android` 可单独检查手机页面。正式构建运行 `./scripts/android.ps1`，也可传入 -Tools 和 -Platform 指定两个 SDK 子目录。脚本使用仓库外的签名目录（默认 `~/.android/skilltree-release`），其中 release.p12 为单密钥 PKCS12，password.dpapi 由当前 Windows 用户用 `Read-Host -AsSecureString | ConvertFrom-SecureString` 生成。请将密钥和密码另行安全备份，换机时需重新保护密码。
+
+版本升级要递增 AndroidManifest.xml 的 versionCode，保持 versionName 与 package.json 一致。沿用包名、签名密钥和 WebView 本地来源。执行 `node scripts/test-android.mjs <签名APK路径>` 用独立浏览器检查包内资源和模拟文件读写，另在设备检查安装、文件选择和升级。只上传最终 SkillTree APK 和 SHA256.txt 到 android-v版本号 Release，设 make_latest 为 false，保留桌面更新入口。
+
 ## Windows 桌面版 2.1
 
 2.1.2 正式版支持「学习目标 → 子技能树 → 节点 → 任务」。从学习目标归入已有路线，或通过 AI 拆解目标。技能树中点节点旁的星光按钮可单独修改该节点，点「AI 优化路线」可调整整棵树。两种入口都能就地复制需求、粘贴 JSON、预览和确认。完整操作见[使用说明](使用说明.md)。

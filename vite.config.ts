@@ -3,7 +3,14 @@ import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig(({ mode }) => ({
-  build: { outDir: mode === "desktop" ? "desktop-dist" : "dist" },
+  build: {
+    outDir:
+      mode === "android"
+        ? "android-dist"
+        : mode === "desktop"
+          ? "desktop-dist"
+          : "dist",
+  },
   base: "./",
   server: {
     fs: {
@@ -23,6 +30,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwind(),
     mode !== "desktop" &&
+      mode !== "android" &&
       VitePWA({
         registerType: "autoUpdate",
         manifest: {
