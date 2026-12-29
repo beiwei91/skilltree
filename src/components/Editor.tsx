@@ -16,6 +16,7 @@ import Markdown from "react-markdown";
 import highlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
 import {
+  today,
   active,
   canPlan,
   actual,
@@ -30,7 +31,8 @@ import {
 import { useApp, save, change, start, set, add, get, put } from "../stores";
 import { Reshape } from "./Reshape";
 import { CheckBox } from "./Tasks";
-import { download } from "../services/files";
+import { shift } from "../services/scheduler";
+import { android, download } from "../services/files";
 export function Editor({ initial }: { initial: Item }) {
   const d = useApp((s) => s.d),
     [v, update] = useState(initial),
@@ -205,6 +207,8 @@ export function Editor({ initial }: { initial: Item }) {
     return () => clearTimeout(id);
   }, [v]);
   const close = async () => {
+    if (android && !note && v !== initial && !confirm("放弃这次未保存的修改？"))
+      return;
     if (note && v !== initial && !v.title.trim() && v.details) {
       m("请先填写名称");
       return;
@@ -418,6 +422,22 @@ export function Editor({ initial }: { initial: Item }) {
                       "area",
                       "在这里写练习步骤，关联任务可以直接使用",
                     )}
+                  {node && !v.details.includes("掌握标准") && (
+                    <button
+                      type="button"
+                      className="plain"
+                      onClick={() =>
+                        patch({
+                          details:
+                            v.details +
+                            (v.details ? "\n\n" : "") +
+                            "练习\n- \n\n掌握标准\n- \n\n参考资料\n- ",
+                        })
+                      }
+                    >
+                      追加练习与验收模板
+                    </button>
+                  )}
                 </section>
               </>
             )}
@@ -560,6 +580,15 @@ export function Editor({ initial }: { initial: Item }) {
                   {select("priority", "优先级", ["1", "2", "3"])}
                   {route && check("paused", "暂停路线")}
                 </div>
+                {node && v.status !== "已掌握" && v.status !== "已暂停" && (
+                  <button
+                    type="button"
+                    disabled={v.status === "待复习"}
+                    onClick={() => patch({ status: "待复习" })}
+                  >
+                    已学，待复习
+                  </button>
+                )}
                 {node && check("skip", "跳过前置条件，提前解锁")}
                 {task && (
                   <div className="edit-flags">
@@ -624,6 +653,25 @@ export function Editor({ initial }: { initial: Item }) {
                   <button onClick={() => start(existing)}>
                     <Play />
                     专注
+                  </button>
+                )}
+                {node && (
+                  <button
+                    disabled={!canPlan(d, existing) || v !== initial}
+                    title="先保存节点，再预览复习任务"
+                    onClick={() =>
+                      add("任务", {
+                        title: ("复习 · " + existing.title).slice(0, 240),
+                        node: v.id,
+                        route: v.route,
+                        category: v.category,
+                        date: shift(today(d.settings.zone), 7),
+                        minutes: 15,
+                        type: "技能复习",
+                      })
+                    }
+                  >
+                    安排复习
                   </button>
                 )}
                 {node && (

@@ -57,9 +57,9 @@ export async function checkUpdates(automatic = false) {
   } catch (error) {
     nextCheck = Date.now() + 5 * 60000;
     set({
-      message: android
-        ? "无法检查 Android 更新，请稍后重试或查看发布页。"
-        : String(error),
+      release: null,
+      message:
+        android && error instanceof Error ? error.message : String(error),
     });
   } finally {
     set({ busy: false });

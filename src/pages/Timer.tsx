@@ -1,3 +1,5 @@
+import { deviceSettings } from "../services/device";
+import { android } from "../services/files";
 import { useEffect, useState } from "react";
 import { Play, Pause, Square, Plus } from "lucide-react";
 import { active, find, item, metadata, today, type Data } from "../models";
@@ -7,7 +9,21 @@ export function elapsed(t: NonNullable<Data["timer"]>) {
   return t.elapsed + (t.since ? Math.max(0, Date.now() - t.since) : 0);
 }
 export function useAlarm() {
-  const timer = useApp((s) => s.d.timer);
+  const {
+    ready,
+    d: { timer, settings },
+  } = useApp();
+  const alarm =
+    !settings.notify || !timer?.limit
+      ? 0
+      : timer.since
+        ? timer.since + timer.limit - timer.elapsed
+        : timer.elapsed >= timer.limit
+          ? -1
+          : 0;
+  useEffect(() => {
+    if (ready) deviceSettings(settings.dark, alarm);
+  }, [ready, settings.dark, alarm]);
   useEffect(() => {
     if (!timer?.limit || !timer.since) return;
     const id = setInterval(async () => {
@@ -22,6 +38,7 @@ export function useAlarm() {
       if (ok) {
         toast("计时结束，请在专注学习页确认");
         if (
+          !android &&
           get().d.settings.notify &&
           "Notification" in window &&
           Notification.permission === "granted"

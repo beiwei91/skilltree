@@ -63,22 +63,57 @@ export function androidRelease(value: unknown, current: string) {
   return best;
 }
 
-export async function checkAndroid(current: string) {
+// Publish this pointer only after the matching APK is public.
+const pointer =
+  "https://raw.githubusercontent.com/beiwei91/skilltree/main/android/latest.txt";
+const api =
+  "https://api.github.com/repos/beiwei91/skilltree/releases?per_page=50";
+async function request(url: string) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 7000);
   try {
-    const response = await fetch(
-      "https://api.github.com/repos/beiwei91/skilltree/releases?per_page=50",
-      {
-        signal: controller.signal,
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        cache: "no-store",
-      },
-    );
-    if (!response.ok) throw Error("GitHub 暂时不可用，请稍后再试。");
-    return androidRelease(await response.json(), current);
+    const response = await fetch(url, {
+      signal: controller.signal,
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      cache: "no-store",
+    });
+    if ([403, 429].includes(response.status))
+      throw Error("GitHub 限制访问，请稍后再试。");
+    if (!response.ok)
+      throw Error("更新服务返回 " + response.status + "，请稍后重试。");
+    return await response.text();
+  } catch (e) {
+    if (controller.signal.aborted) throw Error("连接更新服务超时。");
+    if (e instanceof TypeError) throw Error("无法连接更新服务，请检查网络。");
+    throw e;
   } finally {
-    clearTimeout(timer);
+    clearTimeout(timeout);
   }
+}
+
+export async function checkAndroid(current: string) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    throw Error("当前离线，联网后可重新检查。");
+  const errors: string[] = [];
+  for (const url of [pointer, api, pointer]) {
+    try {
+      const text = await request(url);
+      if (url === api) return androidRelease(JSON.parse(text), current);
+      const [version, ...lines] = text.trim().split(/\r?\n/);
+      if (!versionPattern.test(version)) throw Error("版本清单格式不正确。");
+      return newer(version, current)
+        ? { version, notes: lines.join("\n").trim().slice(0, 1500) }
+        : null;
+    } catch (e) {
+      errors.push(
+        e instanceof SyntaxError
+          ? "版本清单格式不正确。"
+          : (e as Error).message,
+      );
+    }
+  }
+  throw Error(
+    errors[1] + (errors[1] === errors[2] ? "" : " 备用检查也未成功。"),
+  );
 }

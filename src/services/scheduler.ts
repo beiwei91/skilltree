@@ -26,6 +26,19 @@ export const onDay = (d: Data, date: string) =>
   );
 export const minutes = (i: Item, date: string) =>
   parts(i).find((p) => p.date === date)?.minutes || 0;
+export function dailyLoad(d: Data, date: string) {
+  const logged = new Map<string, number>();
+  let used = 0;
+  for (const r of active(d, "记录"))
+    if (r.date === date) {
+      used += r.minutes;
+      logged.set(r.task, (logged.get(r.task) ?? 0) + r.minutes);
+    }
+  for (const t of onDay(d, date))
+    used += Math.max(0, minutes(t, date) - (logged.get(t.id) ?? 0));
+  return { used, left: capacity(d, date) - used, logged };
+}
+
 export function schedule(d: Data, from = today(d.settings.zone)) {
   const tasks = active(d, "任务"),
     free = new Map<string, number>(),

@@ -34,7 +34,9 @@ test("替换离线缓存后保留数据", async ({ page: p }) => {
     await p.getByText("添加任务").click();
     await p.getByLabel("名称", { exact: true }).fill("跨版本任务");
     await p.getByText("保存", { exact: true }).click();
-    await expect(p.getByText("跨版本任务")).toBeVisible();
+    await expect(
+      p.getByRole("button", { name: "跨版本任务", exact: true }),
+    ).toBeVisible();
     await p.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
@@ -52,7 +54,9 @@ test("替换离线缓存后保留数据", async ({ page: p }) => {
       });
     });
     await p.reload();
-    await expect(p.getByText("跨版本任务")).toBeVisible();
+    await expect(
+      p.getByRole("button", { name: "跨版本任务", exact: true }),
+    ).toBeVisible();
   } finally {
     server.closeAllConnections();
     server.close();
@@ -65,9 +69,12 @@ test("Excel 导出、编辑与合并", async ({ page: p }, info) => {
   await p.getByText("添加任务").click();
   await p.getByLabel("名称", { exact: true }).fill("表格任务");
   await p.getByText("保存", { exact: true }).click();
-  await expect(p.getByText("表格任务")).toBeVisible();
+  await expect(
+    p.getByRole("button", { name: "表格任务", exact: true }),
+  ).toBeVisible();
   await p.getByText("设置").first().click();
   const wait = p.waitForEvent("download");
+  await p.getByText("计划文件与 Excel").click();
   await p.getByText("Excel 导出任务").click();
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(

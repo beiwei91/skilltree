@@ -78,7 +78,8 @@ for (const mode of ["桌面专注", "手机冒险", "桌面冒险"])
       await expect(page.getByRole("status")).toContainText("已加入学习计划");
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(page.getByRole("status")).toHaveCount(0, { timeout: 6000 });
-      await expect(page.locator(".hero h2")).toContainText(
+      await expect(page.locator(".hero h2")).toContainText("认识空间数据");
+      await expect(page.locator(".goal-entry")).toContainText(
         "独立开发 WebGIS 应用",
       );
       expect(

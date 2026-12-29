@@ -1,5 +1,7 @@
 # SkillTree 项目背景
 
+2.2.0 的今日建议由 src/services/today.ts 生成，沿用现有任务、节点、分段及记录模型。可选 WebDAV 同步由 src/services/sync.ts 校验并合并条目，src/components/Sync.tsx 提供预览与确认。读取远端数据不会直接写库，提交仍走 change 和仓储。同步文件只含 schemaVersion、items、awards，设备偏好、计时、快照及连接凭据不参与同步。Android 的设备消息与文件导出使用独立端口。
+
 2.1.4 起由 src/stores/updates.ts 协调原生应用更新检查。Windows 调用已有 Tauri 命令，Android 按独立标签匹配 APK，版本号来自 AndroidManifest.xml。检查状态只在内存中保存，Web 不启动检查。
 
 Android 从 2.1.2 起使用 android/MainActivity.java 加载 APK 内置的 android-dist，固定来源为 https://appassets.androidplatform.net。共用 Web 仓储和校验，存储独立，不注册 PWA，不读取本机初始化文件。导出通过仅交给本地首页的消息端口写入用户选定的文件。

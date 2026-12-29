@@ -28,12 +28,13 @@ import {
 import { useState } from "react";
 import { useApp, set, go, change, add, start } from "../stores";
 import { active, find, today, state } from "../models";
+import { TodayPreview } from "../components/TodayPreview";
 import { GoalSummary } from "./Goals";
 import { SkillPicker } from "../components/SkillPicker";
 import { Task } from "../components/Tasks";
 import { Landscape } from "../components/Landscape";
 import { Expedition } from "../components/Expedition";
-import { onDay, shift, minutes, capacity } from "../services/scheduler";
+import { onDay, shift, minutes, dailyLoad } from "../services/scheduler";
 import { createWorkspace } from "../data/empty";
 import { backlogFor, dueLabel, nextStudyTask } from "../services/study";
 
@@ -61,10 +62,28 @@ export function Home() {
   const visible = tasks.filter(
     (i) => filter === "全部" || i.done === (filter === "已完成"),
   );
-  const available = capacity(d, date);
-  const goals = active(d, "目标");
-  const mission = s.game && !s.goal && goals.length === 1 ? goals[0].title : "";
+  const { left } = dailyLoad(d, date);
+  const currentTask = d.timer ? find(d, d.timer.task) : suggested;
+  const headline = d.timer ? (
+    d.timer.break ? (
+      "休息中"
+    ) : (
+      currentTask?.title || "自由专注"
+    )
+  ) : s.pause ? (
+    "计划已暂停"
+  ) : suggested ? (
+    <>
+      {suggested.title}
+      <span className="next-duration"> · {minutes(suggested, date)} 分钟</span>
+    </>
+  ) : tasks.length && done === tasks.length ? (
+    "今天的任务已完成"
+  ) : (
+    s.goal || "从一个小目标开始"
+  );
   const learned = stats[6].分钟;
+  const weekly = stats.reduce((sum, day) => sum + day.分钟, 0);
   const current = active(d, "节点").filter((i) => state(d, i) === "学习中");
   const next = [...new Set(tasks.filter((i) => !i.done).map((i) => i.node))]
     .map((id) => find(d, id))
@@ -130,11 +149,19 @@ export function Home() {
         <div className="relative">
           <div className="row kicker">
             <Target />{" "}
-            {s.game ? (mission ? "主线使命" : "今日主线") : "今日目标"}
+            {d.timer
+              ? d.timer.since
+                ? "计时中"
+                : "返回计时"
+              : suggested
+                ? s.game
+                  ? "下一关"
+                  : "接下来"
+                : s.game
+                  ? "今日主线"
+                  : "今日目标"}
           </div>
-          <h2>
-            {s.pause ? "计划已暂停" : s.goal || mission || "从一个小目标开始"}
-          </h2>
+          <h2>{headline}</h2>
           <div className="row metrics">
             {[
               ["计划学习", total, Timer],
@@ -181,7 +208,6 @@ export function Home() {
           </div>
         </div>
       </div>
-      <GoalSummary />
       {first && d.items.length > 0 && (
         <section className="card setup row wrap">
           <div className="grow">
@@ -196,47 +222,6 @@ export function Home() {
           >
             空白开始
           </button>
-        </section>
-      )}
-      {!active(d, "路线").length && (
-        <section
-          className="card route-guide"
-          aria-labelledby="route-guide-title"
-        >
-          <h2 id="route-guide-title">
-            <Sparkles />
-            想学什么？让 AI 帮你规划第一条路线
-          </h2>
-          <p>
-            写下目标和目前的基础，AI
-            规划助手会帮你列出要学的技能和先后顺序。预览满意后，再把路线加入技能树。
-          </p>
-          <form
-            className="row wrap"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const goal = new FormData(event.currentTarget).get("goal");
-              go(8, "", String(goal ?? "").trim());
-            }}
-          >
-            <input
-              name="goal"
-              aria-label="学习目标"
-              placeholder="例如：我没学过摄影，想用手机拍好夜景"
-            />
-            <button type="submit" className="primary">
-              用 AI 创建路线 <ChevronRight />
-            </button>
-          </form>
-          <div className="row wrap">
-            <small>下一步可修改目标，不会自动发送。</small>
-            <button className="plain" onClick={() => add("路线")}>
-              新建路线
-            </button>
-            <button className="plain" onClick={() => go(9, "plan-files")}>
-              导入备份
-            </button>
-          </div>
         </section>
       )}
       <div className="columns">
@@ -277,13 +262,17 @@ export function Home() {
                   </button>
                 ))}
               </div>
-              <small className={total > available ? "danger" : ""}>
-                {total > available
-                  ? "比可用时间多 " + (total - available) + " 分钟"
-                  : "今天可用 " + available + " 分钟"}
+              <small className={left < 0 ? "danger" : ""}>
+                {left < 0
+                  ? "超出 " + -left + " 分钟"
+                  : "今天还剩 " + left + " 分钟"}
               </small>
+              {!s.pause &&
+                left > 0 &&
+                (overdue.length > 0 || active(d, "节点").length > 0) && (
+                  <TodayPreview date={date} onAdded={() => f("全部")} />
+                )}
             </div>
-            <SkillPicker date={date} onAdded={() => f("全部")} />
             {visible.map((i) => (
               <Task
                 i={i}
@@ -292,6 +281,7 @@ export function Home() {
                 suggested={!d.timer && suggested?.id === i.id}
               />
             ))}
+            <SkillPicker date={date} onAdded={() => f("全部")} />
             {tasks.length > 0 && !visible.length && (
               <p>
                 {filter === "待完成"
@@ -314,12 +304,51 @@ export function Home() {
               <ChevronRight />
             </button>
           </section>
-          <section className="card">
-            <h2>
-              <Flag />
-              项目里程碑
-            </h2>
-            {m ? (
+          {!active(d, "路线").length && (
+            <section
+              className="card route-guide"
+              aria-labelledby="route-guide-title"
+            >
+              <h2 id="route-guide-title">
+                <Sparkles />
+                创建第一条学习路线
+              </h2>
+              <form
+                className="row wrap"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const goal = new FormData(event.currentTarget).get("goal");
+                  go(8, "", String(goal ?? "").trim());
+                }}
+              >
+                <input
+                  name="goal"
+                  aria-label="学习目标"
+                  placeholder="例如：我没学过摄影，想用手机拍好夜景"
+                />
+                <button type="submit" className="primary">
+                  用 AI 创建路线 <ChevronRight />
+                </button>
+              </form>
+              <div className="row wrap">
+                <small>目标不会自动发送。</small>
+                <button className="plain" onClick={() => add("路线")}>
+                  新建路线
+                </button>
+                <button className="plain" onClick={() => go(9, "plan-files")}>
+                  导入备份
+                </button>
+              </div>
+            </section>
+          )}
+          <GoalSummary />
+          {m && (
+            <section className="card">
+              <h2>
+                <Flag />
+                项目里程碑
+              </h2>
+
               <button className="line" onClick={() => set({ edit: m })}>
                 <span>
                   {find(d, m.project)?.title}
@@ -330,103 +359,102 @@ export function Home() {
                 </span>
                 <ChevronRight />
               </button>
-            ) : (
-              <p>暂无待完成里程碑</p>
-            )}
-          </section>
+            </section>
+          )}
         </div>
         <div className="stack">
-          <section className="card">
+          <section className="card weekly-trend">
             <div className="row between">
               <h2>
                 <ChartNoAxesColumn />
                 学习趋势
               </h2>
-              <small>最近 7 天</small>
+              <small>近 7 天 · {weekly} 分钟</small>
             </div>
-            <p>
-              累计 <b>{stats.reduce((a, v) => a + v.分钟, 0)}</b> 分钟
-            </p>
-            <ResponsiveContainer width="100%" height={145}>
-              <BarChart data={stats} margin={{ left: -24, top: 5 }}>
-                <CartesianGrid
-                  vertical={false}
-                  stroke="var(--line)"
-                  strokeDasharray="4 4"
-                />
-                <XAxis
-                  dataKey="day"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-                <YAxis
-                  domain={[0, (max: number) => Math.max(60, max)]}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-                <Tooltip
-                  cursor={{ fill: "#12967711" }}
-                  contentStyle={{ background: "var(--card)" }}
-                />
-                <Bar
-                  dataKey="分钟"
-                  radius={[5, 5, 2, 2]}
-                  fill={s.game ? (s.dark ? "#67e1e6" : "#7051df") : "#27aa90"}
-                  background={{ fill: "#63b79f14", radius: 5 }}
-                  barSize={19}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            {weekly > 0 && (
+              <ResponsiveContainer width="100%" height={145}>
+                <BarChart data={stats} margin={{ left: -24, top: 5 }}>
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="var(--line)"
+                    strokeDasharray="4 4"
+                  />
+                  <XAxis
+                    dataKey="day"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <YAxis
+                    domain={[0, (max: number) => Math.max(60, max)]}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "#12967711" }}
+                    contentStyle={{ background: "var(--card)" }}
+                  />
+                  <Bar
+                    dataKey="分钟"
+                    radius={[5, 5, 2, 2]}
+                    fill={s.game ? (s.dark ? "#67e1e6" : "#7051df") : "#27aa90"}
+                    background={{ fill: "#63b79f14", radius: 5 }}
+                    barSize={19}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </section>
-          <section className="card">
-            <div className="row between">
+          {(current.length > 0 || next.length > 0) && (
+            <section className="card">
+              <div className="row between">
+                <h2>
+                  <GitFork />
+                  {current.length ? "正在学习" : "待学技能"}
+                </h2>
+                <button className="plain" title="技能树" onClick={() => go(1)}>
+                  <ArrowUpRight />
+                </button>
+              </div>
+              {(current.length ? current : next).slice(0, 3).map((i, k) => (
+                <button className="line" key={k} onClick={() => go(1, i.id)}>
+                  <span>
+                    {i.title}
+                    <small>
+                      {i.stage} · {state(d, i)}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            </section>
+          )}
+          {deadlines.length > 0 && (
+            <section className="card">
               <h2>
-                <GitFork />
-                {current.length ? "正在学习" : "待学技能"}
+                <CalendarClock />
+                近期截止
               </h2>
-              <button className="plain" title="技能树" onClick={() => go(1)}>
-                <ArrowUpRight />
-              </button>
-            </div>
-            {(current.length ? current : next).slice(0, 3).map((i, k) => (
-              <button className="line" key={k} onClick={() => go(1, i.id)}>
-                <span>
-                  {i.title}
-                  <small>
-                    {i.stage} · {state(d, i)}
-                  </small>
-                </span>
-                <ChevronRight />
-              </button>
-            ))}
-            {!current.length && !next.length && <p>暂未开始学习</p>}
-          </section>
-          <section className="card">
-            <h2>
-              <CalendarClock />
-              近期截止
-            </h2>
-            {deadlines.map((i) => (
-              <button
-                className="line"
-                key={i.id}
-                onClick={() => set({ edit: i })}
-              >
-                <span>
-                  {i.title}
-                  <small>
-                    {i.due} {i.description}
-                  </small>
-                </span>
-                <b className={i.due < date ? "late" : ""}>
-                  {dueLabel(i.due, date)}
-                </b>
-              </button>
-            ))}
-            {!deadlines.length && <p>暂无截止日期</p>}
-          </section>
+              {deadlines.map((i) => (
+                <button
+                  className="line"
+                  key={i.id}
+                  onClick={() => set({ edit: i })}
+                >
+                  <span>
+                    {i.title}
+                    <small>
+                      {i.due} {i.description}
+                    </small>
+                  </span>
+                  <b className={i.due < date ? "late" : ""}>
+                    {dueLabel(i.due, date)}
+                  </b>
+                </button>
+              ))}
+            </section>
+          )}
         </div>
       </div>
     </div>

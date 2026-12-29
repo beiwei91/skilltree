@@ -24,7 +24,6 @@ export function PlanFiles() {
   }
   return (
     <div className="stack">
-      <h3>计划文件与表格</h3>
       <div className="row wrap">
         <button onClick={() => json("学习计划", exportPlan(d))}>
           导出计划

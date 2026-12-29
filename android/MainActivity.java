@@ -1,6 +1,9 @@
 package com.beiwei91.skilltree;
 
-import android.app.Activity;
+import android.app.*;
+import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.view.View;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -19,7 +22,9 @@ public final class MainActivity extends Activity {
     private static final int OPEN = 1, SAVE = 2;
     private WebView web;
     private ValueCallback<Uri[]> picker;
-    private WebMessagePort port;
+    private WebMessagePort port, device;
+    private View background;
+    private static final String CHANNEL = "focus";
     private final ExecutorService writer = Executors.newSingleThreadExecutor();
     private OutputStream output;
     private boolean saving;
@@ -38,6 +43,10 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(root);
+        background = root;
+        if (Build.VERSION.SDK_INT >= 33)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         WebSettings settings = web.getSettings();
         // Keep the app frame fixed. Graphs handle their own touch gestures.
         settings.setSupportZoom(false);
@@ -83,6 +92,14 @@ public final class MainActivity extends Activity {
                     }
                 });
                 view.postWebMessage(new WebMessage("skilltree-files", new WebMessagePort[]{pair[1]}), Uri.parse(ORIGIN));
+                WebMessagePort[] events = view.createWebMessageChannel();
+                device = events[0];
+                device.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+                    @Override public void onMessage(WebMessagePort source, WebMessage message) {
+                        deviceAction(message.getData());
+                    }
+                });
+                view.postWebMessage(new WebMessage("skilltree-device", new WebMessagePort[]{events[1]}), Uri.parse(ORIGIN));
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -98,6 +115,87 @@ public final class MainActivity extends Activity {
             }
         });
         web.loadUrl(HOME);
+    }
+
+    @Override public void onBackPressed() { handleBack(); }
+
+    private void handleBack() {
+        web.evaluateJavascript("typeof window.skilltreeBack==='function' && window.skilltreeBack()", result -> {
+            if (!"true".equals(result) && !isFinishing()) moveTaskToBack(true);
+        });
+    }
+
+    private void deviceAction(String action) {
+        if (action == null) return;
+        try {
+            if ("haptic".equals(action)) web.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            else if ("permission".equals(action)) {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
+                else reportPermission();
+            } else if ("light".equals(action) || "dark".equals(action)) {
+                boolean dark = "dark".equals(action);
+                int color = dark ? 0xff101d24 : 0xfff6f8f8;
+                background.setBackgroundColor(color);
+                getWindow().setStatusBarColor(color);
+                getWindow().setNavigationBarColor(color);
+                getWindow().getDecorView().setSystemUiVisibility(dark ? 0 :
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            } else if (action.startsWith("alarm:")) {
+                long when = Long.parseLong(action.substring(6));
+                AlarmManager manager = getSystemService(AlarmManager.class);
+                Intent target = new Intent(this, Reminder.class);
+                int flags = PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE;
+                PendingIntent pending = PendingIntent.getBroadcast(this, 0, target, flags | PendingIntent.FLAG_NO_CREATE);
+                // If the page finishes first, deliver the pending reminder once instead of cancelling it.
+                if (when != 0 && when <= System.currentTimeMillis()) {
+                    if (pending != null) {
+                        try { pending.send(); } catch (PendingIntent.CanceledException ignored) {}
+                    }
+                    return;
+                }
+                if (pending != null) {
+                    manager.cancel(pending);
+                    pending.cancel();
+                }
+                if (when > 0)
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when,
+                        PendingIntent.getBroadcast(this, 0, target, flags));
+            }
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "系统功能暂不可用，请检查通知和省电设置", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 3) reportPermission();
+    }
+
+    private void reportPermission() {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "专注计时", NotificationManager.IMPORTANCE_HIGH));
+        boolean ok = manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(CHANNEL).getImportance() != NotificationManager.IMPORTANCE_NONE;
+        if (device != null) device.postMessage(new WebMessage(ok ? "allowed" : "denied"));
+    }
+
+    public static final class Reminder extends BroadcastReceiver {
+        @Override public void onReceive(Context context, Intent intent) {
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (!manager.areNotificationsEnabled()) return;
+            manager.createNotificationChannel(new NotificationChannel(CHANNEL, "专注计时", NotificationManager.IMPORTANCE_HIGH));
+            Intent open = new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            Notification notice = new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(context.getApplicationInfo().icon)
+                .setContentTitle("SkillTree · 计时结束")
+                .setContentText("点击返回应用确认")
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
+                .build();
+            manager.notify(1, notice);
+        }
     }
 
     private boolean launch(Intent intent, int code) {
@@ -175,6 +273,8 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (device != null) device.close();
+        device = null;
         if (port != null) port.close();
         port = null;
         writer.execute(this::closeOutput);

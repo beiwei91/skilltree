@@ -4,6 +4,7 @@ import {
   readySkill,
   skillTaskType,
 } from "../services/study";
+import { skillTask } from "../services/today";
 import { create } from "zustand";
 import { repo } from "../repositories";
 import { initialPlan } from "../repositories/initial";
@@ -169,16 +170,7 @@ export function planSkill(node: Item, date: string) {
     const current = availableSkills(d).find((n) => n.id === node.id);
     if (!current || current.version !== node.version)
       throw Error("节点已变更或已安排，请重新选择");
-    put(
-      d,
-      item("任务", current.title, {
-        type: skillTaskType,
-        node: current.id,
-        date,
-        category: current.category,
-        minutes: current.minutes || 30,
-      }),
-    );
+    put(d, skillTask(current, date));
   }, "任务变更前").then((ok) => {
     if (ok) toast("已加入学习计划 · " + date);
     return ok;

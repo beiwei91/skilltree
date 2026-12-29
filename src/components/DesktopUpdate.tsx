@@ -145,36 +145,38 @@ export function UpdatePrompt() {
 export function DesktopUpdate() {
   const { version, busy, message, release } = useUpdates();
   return (
-    <section className="card stack">
-      <div className="row between wrap">
-        <h2>
-          软件更新{" "}
-          {version && <span className="badge">当前版本 {version}</span>}
-        </h2>
-        <button className="soft" disabled={busy} onClick={() => checkUpdates()}>
-          <RefreshCw />
-          检查更新
-        </button>
-      </div>
-      <div className="row between wrap">
-        <small>启动时自动检查 GitHub 正式版，经你确认后才会下载。</small>
-        {android ? (
-          <a className="plain" href={releasesPage}>
-            去 GitHub 手动下载 ↗
-          </a>
-        ) : (
-          <button
-            className="plain"
-            disabled={busy}
-            onClick={() =>
-              invoke("open_releases").catch((e) => set({ message: String(e) }))
-            }
-          >
-            去 GitHub 手动下载 ↗
-          </button>
-        )}
-      </div>
-      {message && <div role="status">{message}</div>}
+    <section className="update-strip" aria-label="软件更新">
+      <button className="plain" disabled={busy} onClick={() => checkUpdates()}>
+        <RefreshCw />
+        检查更新
+      </button>
+      <details
+        key={message}
+        open={!!message && !busy && !release && message !== "已是最新版本"}
+      >
+        <summary>软件更新 {version && <small>v{version}</small>}</summary>
+        <div className="row between wrap">
+          <small>启动时检查，确认后下载。</small>
+          {android ? (
+            <a className="plain" href={releasesPage}>
+              去 GitHub 手动下载 ↗
+            </a>
+          ) : (
+            <button
+              className="plain"
+              disabled={busy}
+              onClick={() =>
+                invoke("open_releases").catch((e) =>
+                  set({ message: String(e) }),
+                )
+              }
+            >
+              去 GitHub 手动下载 ↗
+            </button>
+          )}
+        </div>
+      </details>
+      {message && !release && <small role="status">{message}</small>}
       {release && (
         <button
           className="primary"

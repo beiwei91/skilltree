@@ -18,7 +18,9 @@ test("主题、容量、任务、备份、拒绝坏文件、完整恢复", async
   await btn(p, "专注模式").click();
   await btn(p, "切换深浅色").click();
   await expect(p.locator(".app")).toHaveClass(/dark/);
-  await expect(p.getByText("验收任务")).toBeVisible();
+  await expect(
+    p.getByRole("button", { name: "验收任务", exact: true }),
+  ).toBeVisible();
   await btn(p, "设置").click();
   await expect(p.getByLabel("每日可用分钟")).toHaveValue("150");
   const download = p.waitForEvent("download");
@@ -35,15 +37,19 @@ test("主题、容量、任务、备份、拒绝坏文件、完整恢复", async
   });
   await expect(p.getByRole("status")).toContainText("无效备份");
   await btn(p, "总览").click();
-  await p.getByText("验收任务").click();
+  await p.getByRole("button", { name: "验收任务", exact: true }).click();
   p.on("dialog", (dialog) => dialog.accept());
   await btn(p, "删除").click();
-  await expect(p.getByText("验收任务")).toHaveCount(0);
+  await expect(
+    p.getByRole("button", { name: "验收任务", exact: true }),
+  ).toHaveCount(0);
   await btn(p, "设置").click();
   await input.setInputFiles(path);
   await expect(p.getByRole("status")).toContainText("已恢复");
   await p.reload();
-  await expect(p.getByText("验收任务")).toBeVisible();
+  await expect(
+    p.getByRole("button", { name: "验收任务", exact: true }),
+  ).toBeVisible();
 });
 test("专注刷新恢复、暂停继续、标签页同步", async ({ page: p, context }) => {
   await btn(p, "开始专注").click();

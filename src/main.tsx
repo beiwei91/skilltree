@@ -19,6 +19,7 @@ import {
   MoreHorizontal,
   X,
   Leaf,
+  ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { load, useApp, go, change } from "./stores";
@@ -41,6 +42,7 @@ import "./goals.css";
 import { Assistant } from "./pages/Assistant";
 import "./adventure.css";
 import "./mobile.css";
+import "./settings.css";
 if (import.meta.env.MODE === "android")
   document.documentElement.classList.add("android");
 const names = [
@@ -93,9 +95,32 @@ function App() {
     const id = setInterval(() => tick(Date.now()), 60000);
     return () => clearInterval(id);
   }, []);
+  function back() {
+    const modal = Array.from(
+      document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
+    ).at(-1);
+    if (modal) {
+      if (modal.dispatchEvent(new Event("cancel", { cancelable: true })))
+        modal.close();
+    } else if (edit) {
+      document
+        .querySelector<HTMLButtonElement>(".editor-head [title=关闭]")
+        ?.click();
+    } else if (more) open(false);
+    else if (page !== 0) go(0);
+    else return false;
+    return true;
+  }
+  useEffect(() => {
+    if (!android) return;
+    Object.assign(window, { skilltreeBack: back });
+    return () => {
+      Reflect.deleteProperty(window, "skilltreeBack");
+    };
+  });
   if (fatal || !ready) return <p>{fatal || "正在加载…"}</p>;
   const Page = pages[page];
-  function nav(i: number) {
+  function nav(i: number, compact = false) {
     const Icon = icons[i];
     return (
       <button
@@ -107,7 +132,9 @@ function App() {
         }}
       >
         <Icon />
-        {names[i]}
+        {compact && android
+          ? ["首页", "技能树", "计划", "", "专注"][i]
+          : names[i]}
         {i === 4 && d.timer && <i />}
       </button>
     );
@@ -125,7 +152,7 @@ function App() {
       <aside inert={!!edit} className={"side " + (more ? "open" : "")}>
         <div className="logo">
           <img width={35} src="./tree.svg" />
-          SkillTree <sup>2.1</sup>
+          SkillTree <sup>2.2</sup>
           <button className="mobile plain" onClick={() => open(false)}>
             <X />
           </button>
@@ -174,7 +201,17 @@ function App() {
             >
               <PanelLeft />
             </button>
-            <img className="mobile" width={27} src="./tree.svg" />
+            {android && ![0, 1, 2, 4].includes(page) ? (
+              <button
+                className="mobile plain"
+                aria-label="返回首页"
+                onClick={back}
+              >
+                <ChevronLeft />
+              </button>
+            ) : (
+              <img className="mobile" width={27} src="./tree.svg" />
+            )}
             <span className="desktop muted">
               {s.game ? "冒险营地" : "我的空间"}
             </span>
@@ -184,6 +221,8 @@ function App() {
                 <span className="mobile">SkillTree</span>
                 <span className="desktop">总览</span>
               </>
+            ) : page === 9 ? (
+              <h1>设置</h1>
             ) : (
               names[page]
             )}
@@ -228,10 +267,10 @@ function App() {
         </div>
       </main>
       <footer inert={!!edit}>
-        {[0, 1, 2, 4].map(nav)}
+        {[0, 1, 2, 4].map((i) => nav(i, true))}
         <button onClick={() => open(!more)}>
           <MoreHorizontal />
-          更多
+          {android ? "我的" : "更多"}
         </button>
       </footer>
       {(desktop || android) && <UpdatePrompt />}

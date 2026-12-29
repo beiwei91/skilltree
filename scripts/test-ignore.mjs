@@ -13,6 +13,7 @@ const hidden = [
   "tasks.xls",
   "tasks.xlsx",
   "archive.zip",
+  "data/test.stsync",
   "copy/package.json",
   "copy/package-lock.json",
   "copy/tsconfig.json",

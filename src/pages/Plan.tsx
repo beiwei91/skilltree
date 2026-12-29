@@ -9,10 +9,11 @@ import {
 import { ChevronLeft, ChevronRight, Plus, CalendarSync } from "lucide-react";
 import { RouteBadge, RouteToggle } from "../components/RouteMap";
 import { active, canPlan, routeState, find, today, type Item } from "../models";
-import { useApp, change, add, set, toast } from "../stores";
+import { useApp, get, change, add, set, toast } from "../stores";
 import {
   shift,
   onDay,
+  dailyLoad,
   capacity,
   schedule,
   minutes,
@@ -33,6 +34,10 @@ export function Plan() {
   const [preview, show] = useState<
     ReturnType<typeof schedule> & { rev: number }
   >();
+  const loads = Array.from({ length: 7 }, (_, k) => shift(now, k)).map(
+    (day) => ({ day, ...dailyLoad(d, day), cap: capacity(d, day) }),
+  );
+  const heavy = loads.filter((x) => x.left < 0);
   const dt = parseISO(date),
     start =
       mode === 0
@@ -122,6 +127,7 @@ export function Plan() {
       </div>
     );
   }
+  const [skipped, skip] = useState<string[]>([]);
   const backlog = backlogFor(d, now);
   return (
     <div className="stack">
@@ -145,9 +151,22 @@ export function Plan() {
           q("");
         }}
       />
+      {(heavy.length > 0 ||
+        loads.some(
+          (_, i) =>
+            i >= 2 &&
+            loads.slice(i - 2, i + 1).every((x) => x.cap > 0 && x.left <= 0),
+        )) && (
+        <small className="danger">
+          {heavy.length
+            ? heavy.map((x) => x.day + " 超出 " + -x.left + " 分钟").join(" · ")
+            : "未来一周有连续三天排满，可预留休息时间。"}
+        </small>
+      )}
       {preview && (
         <section className="card stack">
           <h2>调整预览</h2>
+          {rev !== preview.rev && <small>内容已变化，请重新预览。</small>}
           <small>
             根据过去的学习记录，按预计时长的 {Math.round(preview.speed * 100)}%
             安排任务。确认后才会改动计划。时间不够时，可以延后截止日、允许分几天完成，或增加当天的学习时间。
@@ -159,7 +178,8 @@ export function Plan() {
           ))}
           <div className="choices">
             {preview.updates.map((i) => {
-              const old = find(d, i.id)!;
+              const old = find(d, i.id);
+              if (!old) return <p key={i.id}>任务已变化，请重新预览</p>;
               return (
                 <p key={i.id}>
                   {old.date < i.date
@@ -185,13 +205,13 @@ export function Plan() {
               disabled={preview.blocked || rev !== preview.rev}
               className="primary"
               onClick={() =>
-                change(
-                  (d) =>
-                    preview.updates.forEach((i) =>
-                      Object.assign(find(d, i.id)!, i),
-                    ),
-                  "调整前",
-                ).then((ok) => {
+                change((d) => {
+                  if (get().rev !== preview.rev)
+                    throw Error("计划已变化，请重新预览");
+                  preview.updates.forEach((i) =>
+                    Object.assign(find(d, i.id)!, i),
+                  );
+                }, "调整前").then((ok) => {
                   if (ok) {
                     show(undefined);
                     toast("已调整，可在设置中撤销");
@@ -355,10 +375,31 @@ export function Plan() {
         )}
         {d.settings.slot && <small>学习时段 · {d.settings.slot}</small>}
         {backlog.length > 0 && (
-          <small>
-            有 {backlog.length}{" "}
-            项任务已过计划日期但还没完成。点「重新规划」可先查看新的安排。
-          </small>
+          <details>
+            <summary>
+              有 {backlog.length}{" "}
+              项任务已过计划日期但还没完成。点「重新规划」可先查看新的安排。
+            </summary>
+            <small>
+              本次跳过只在这里暂时隐藏任务，原日期不变。分天任务建议用重新规划。
+            </small>
+            {backlog
+              .filter((i) => !skipped.includes(i.id))
+              .map((i) => (
+                <div className="stack" key={i.id}>
+                  <Task date={parts(i).at(-1)!.date} i={i} />
+                  <button
+                    className="plain"
+                    onClick={() => skip([...skipped, i.id])}
+                  >
+                    本次跳过
+                  </button>
+                </div>
+              ))}
+            {skipped.length > 0 && (
+              <button onClick={() => skip([])}>显示本次跳过的任务</button>
+            )}
+          </details>
         )}
       </section>
       <section className="card">

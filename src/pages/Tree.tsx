@@ -42,7 +42,7 @@ import {
   type Item,
   type Data,
 } from "../models";
-import { completionBlock, studyPrompt } from "../services/study";
+import { readySkill, completionBlock, studyPrompt } from "../services/study";
 import { Sparkles, Copy } from "lucide-react";
 import {
   completeSkill,
@@ -190,8 +190,15 @@ function TreePlanner({ target, close }: { target: Item; close: () => void }) {
 }
 type Skill = Node<{ i: Item; status: string; branch: boolean }, "skill">;
 function Tile({ data: { i, status, branch } }: NodeProps<Skill>) {
+  const focused = useApp((s) => s.focusId === i.id);
   return (
-    <div key={status} title={i.title} className="tile" data-status={status}>
+    <div
+      aria-current={focused}
+      key={status}
+      title={i.title}
+      className="tile"
+      data-status={status}
+    >
       <Handle type="target" position={Position.Left} />
       <span className="symbol">
         {status === "锁定" ? (
@@ -306,6 +313,25 @@ function Canvas() {
   const graph = useMemo(() => layout(d, key, category), [d, key, category]);
   const [nodes, setNodes, onNodesChange] = useNodesState<Skill>(graph.nodes);
   const all = active(d, "节点").filter((i) => i.route === key);
+  const next = all
+    .filter((n) => readySkill(d, n))
+    .sort((a, b) => b.priority - a.priority)[0];
+  function highlight() {
+    if (!next) return;
+    c("");
+    search("");
+    set({ focusId: next.id });
+    const n = graph.nodes.find((n) => n.id === next.id);
+    if (!n) l(true);
+    if (n && !list)
+      flow.setCenter(n.position.x + 110, n.position.y + 53, { zoom: 1 });
+    else
+      requestAnimationFrame(() =>
+        document
+          .querySelector(".study-entry[aria-current=true]")
+          ?.scrollIntoView({ block: "center" }),
+      );
+  }
   useEffect(() => setNodes(graph.nodes), [graph, setNodes]);
   useEffect(() => {
     const id = setTimeout(() => {
@@ -396,6 +422,11 @@ function Canvas() {
               value={q}
               onChange={(e) => search(e.target.value)}
             />
+            {next && (
+              <button title={next.title} onClick={highlight}>
+                定位下一项
+              </button>
+            )}
             <button onClick={() => l(!list)}>
               <GitBranch />
               {list ? "画布" : "列表"}
@@ -467,7 +498,11 @@ function Canvas() {
                     (q || !category || category === i.category),
                 )
                 .map((i) => (
-                  <div className="study-entry" key={i.id}>
+                  <div
+                    className="study-entry"
+                    aria-current={focusId === i.id}
+                    key={i.id}
+                  >
                     <div className="row">
                       <button className="line grow" onClick={() => locate(i)}>
                         {i.title}

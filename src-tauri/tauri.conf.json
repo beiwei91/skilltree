@@ -1,6 +1,6 @@
 {
   "productName": "SkillTree",
-  "version": "2.1.4",
+  "version": "2.2.0",
   "identifier": "com.beiwei91.skilltree",
   "build": {
     "frontendDist": "../desktop-dist",
@@ -9,7 +9,7 @@
   "app": {
     "windows": [
       {
-        "title": "SkillTree 2.1",
+        "title": "SkillTree 2.2",
         "width": 1280,
         "height": 820,
         "minWidth": 880,

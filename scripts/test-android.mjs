@@ -36,6 +36,10 @@ try {
     await route.fulfill({ contentType, body: await file.async("nodebuffer") });
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.route(
+    "https://raw.githubusercontent.com/beiwei91/skilltree/main/android/latest.txt",
+    (route) => route.fulfill({ status: 503, body: "" }),
+  );
   let checks = 0;
   const url =
     "https://github.com/beiwei91/skilltree/releases/download/android-v9.8.7/SkillTree-9.8.7-android.apk";
@@ -99,11 +103,47 @@ try {
   await page.reload();
   await later.click();
   await button("冒险模式").waitFor();
-  await button("更多").click();
+  await page.evaluate(() => {
+    const { port1, port2 } = new MessageChannel();
+    window.messages = [];
+    port2.onmessage = ({ data }) => {
+      window.messages.push(data);
+      if (data === "permission") port2.postMessage("allowed");
+    };
+    window.dispatchEvent(
+      new MessageEvent("message", { data: "skilltree-device", ports: [port1] }),
+    );
+  });
+  const back = () => page.evaluate(() => window.skilltreeBack());
+  await button("我的").click();
+  await button("设置").waitFor();
+  assert.equal(await back(), true);
+  await button("设置").waitFor({ state: "hidden" });
+  await button("我的").click();
   await button("设置").click();
-  await page.getByText(/数据只保存在本机应用内/).waitFor();
+  await page.getByText(/数据默认保存在本机应用内/).waitFor();
+  // The controlled checkbox is only committed after the native permission reply.
+  await page.getByLabel("系统通知").click();
+  await page
+    .locator(".preference-options label")
+    .filter({ hasText: "系统通知" })
+    .locator("input:checked")
+    .waitFor();
+  await page.waitForFunction(() => window.messages.includes("permission"));
+  await button("保存设置").click();
+  await page.getByText("设置已保存").waitFor();
   await button("检查更新").click();
   await later.click();
+  assert.equal(checks, 3);
+  await page.route(
+    "https://raw.githubusercontent.com/beiwei91/skilltree/main/android/latest.txt",
+    (route) =>
+      route.fulfill({ body: "9.8.8\n清单测试", contentType: "text/plain" }),
+  );
+  await button("检查更新").click();
+  await page.getByRole("dialog").getByText("清单测试").waitFor();
+  assert.equal(await back(), true);
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   assert.equal(checks, 3);
   await page.evaluate(() => {
     const { port1, port2 } = new MessageChannel();
@@ -138,7 +178,7 @@ try {
       buffer: Buffer.from(JSON.stringify(backup)),
     });
   await button("专注模式").waitFor();
-  await page.locator("footer").getByText("总览").click();
+  await page.locator("footer").getByText("首页").click();
   await button("将多条路线组合成一个学习目标").click();
   await button("新建目标").click();
   await page.getByLabel("目标名称").fill("手势测试目标");
@@ -165,6 +205,49 @@ try {
   const initial = await treeScale();
   await pinch(canvas);
   assert.ok((await treeScale()) > initial, "tree zoom");
+  await page.locator("footer").getByText("首页").click();
+  await button("添加任务").click();
+  await page.getByRole("dialog").waitFor();
+  assert.equal(await back(), true);
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await button("添加任务").click();
+  await page.getByLabel("名称", { exact: true }).fill("画一张叶片速写");
+  await button("保存").click();
+  await page.locator(".task-main").dispatchEvent("contextmenu");
+  await page.waitForFunction(() => window.messages.includes("haptic"));
+  await page.getByRole("dialog", { name: "任务操作" }).waitFor();
+  assert.equal(await back(), true);
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole("status").waitFor({ state: "hidden" });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.screenshot({
+      path: ".desktop-tools/apk-home-" + width + ".png",
+      animations: "disabled",
+    });
+  }
+  await button("专注模式").click();
+  await page.getByTitle("切换深浅色").click();
+  await page.waitForFunction(() => window.messages.includes("dark"));
+  await page.screenshot({
+    path: ".desktop-tools/apk-home-game.png",
+    animations: "disabled",
+  });
+  await button("开始专注").click();
+  await page.waitForFunction(() =>
+    window.messages.some((x) => /^alarm:[1-9]/.test(x)),
+  );
+  await button("暂停").click();
+  await page.waitForFunction(() => window.messages.at(-1) === "alarm:0");
+  assert.equal(await back(), true);
+  await button("返回专注").waitFor();
+  assert.equal(await back(), false);
   console.log(
     "APK startup/manual updates, gestures, local persistence, export and restore passed",
   );
